@@ -219,9 +219,25 @@ class BreastCancerRiskDatasetEMBEDLMVNet(Dataset):
         return self._h5
 
     def _read_image_tensor(self, key: str) -> torch.Tensor:
-        """Load a single image from the HDF5 file as a float tensor."""
-        arr = self._get_h5()[key][()]
-        tensor = torch.from_numpy(np.ascontiguousarray(arr)).float() / 65535.0
+        """Load a single image from HDF5 as a normalized float tensor [1, H, W]."""
+        h5 = self._get_h5()
+        if key not in h5:
+            raise KeyError(f"Image key '{key}' not found in {self.h5_path}")
+
+        arr = np.asarray(h5[key][()])
+
+        # HDF5 stores may include singleton axes, e.g. [1, H, W] or
+        # [H, W, 1]. Normalize to 2D before adding the channel dimension.
+        squeezed = np.squeeze(arr)
+        if squeezed.ndim == 2:
+            arr = squeezed
+
+        if arr.ndim != 2:
+            raise ValueError(
+                f"Expected a 2D grayscale image for '{key}', got shape {arr.shape}"
+            )
+
+        tensor = torch.from_numpy(np.ascontiguousarray(arr)).float().div_(65535.0)
         return tensor.unsqueeze(0)
 
     def __getstate__(self):

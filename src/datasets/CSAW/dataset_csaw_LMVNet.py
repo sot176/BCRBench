@@ -148,10 +148,18 @@ class BreastCancerRiskDatasetCSAWCCLMVNet(Dataset):
         if key not in h5:
             raise KeyError(f"Image key '{key}' not found in {self.h5_path}")
 
-        arr = np.ascontiguousarray(h5[key][()])
+        arr = np.asarray(h5[key][()])
+
+        # HDF5 stores may include singleton axes, e.g. [1, H, W] or
+        # [H, W, 1]. Normalize to 2D before adding the channel dimension.
+        squeezed = np.squeeze(arr)
+        if squeezed.ndim == 2:
+            arr = squeezed
+
         if arr.ndim != 2:
             raise ValueError(f"Expected a 2D grayscale image for '{key}', got shape {arr.shape}")
 
+        arr = np.ascontiguousarray(arr)
         image = torch.from_numpy(arr).float().div_(65535.0).unsqueeze(0)
         return image
 
