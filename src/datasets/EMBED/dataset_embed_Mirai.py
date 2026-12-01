@@ -26,6 +26,7 @@ from .utils import (
     clean_followup_years,
     build_survival_target,
     build_row_lookup,
+    build_exam_row_lookup,
     pad_to_length,
 )
 
@@ -85,6 +86,7 @@ class BreastCancerRiskDatasetEMBEDMirai(Dataset):
         self._h5, self._h5_pid = None, None
         self.data = load_tabular_data(csv_file)
         self.row_lookup = build_row_lookup(self.data)
+        self.exam_row_lookup = build_exam_row_lookup(self.data)
         self.image_data = self._load_image_data()
         self.samples = self._build_samples()
 
@@ -108,7 +110,9 @@ class BreastCancerRiskDatasetEMBEDMirai(Dataset):
                 for image in images
             ])
 
-        current_row = self._lookup_row(sample.views["R_CC"])
+        # Use exam-level metadata: the cancer label may be on the left-breast
+        # rows even though this multi-view sample contains both sides.
+        current_row = self._lookup_exam_row(sample.patient_id, sample.study_date)
         ttc = clean_time_to_cancer(current_row["Time_to_Cancer_Years"])
         followup = clean_followup_years(current_row["years_last_followup"])
         target, y_mask, event_time, event_observed = build_survival_target(
@@ -233,4 +237,13 @@ class BreastCancerRiskDatasetEMBEDMirai(Dataset):
         except KeyError as exc:
             raise KeyError(
                 f"No CSV row matched image '{record.filename}' using key {key}"
+            ) from exc
+
+    def _lookup_exam_row(self, patient_id: str, study_date: pd.Timestamp):
+        key = (str(patient_id), study_date)
+        try:
+            return self.exam_row_lookup[key]
+        except KeyError as exc:
+            raise KeyError(
+                f"No CSV row matched exam ({patient_id}, {study_date})"
             ) from exc

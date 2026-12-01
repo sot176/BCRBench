@@ -30,6 +30,50 @@ def build_row_lookup(data: pd.DataFrame):
     return lookup
 
 
+def _exam_row_priority(row: pd.Series):
+    """Rank CSV rows for selecting one representative row per exam.
+
+    In EMBED, ``Time_to_Cancer_Years`` is only filled on the rows belonging to
+    the breast that developed cancer.  A row carrying a time-to-cancer value
+    therefore wins over a row with a missing value, and the earliest cancer
+    wins when both breasts have one.  For cancer-free exams all values are
+    missing, so prefer the historical R_CC lookup order.
+    """
+    raw_ttc = row.get("Time_to_Cancer_Years")
+    try:
+        ttc = None if pd.isna(raw_ttc) else float(raw_ttc)
+        if ttc is not None and np.isnan(ttc):
+            ttc = None
+    except (TypeError, ValueError):
+        ttc = None
+
+    ttc_priority = (1, 0.0) if ttc is None else (0, ttc)
+    laterality = row.get("ImageLateralityFinal", row.get("ImageLaterality"))
+    view_key = (str(laterality).strip(), str(row.get("view")).strip())
+    view_priority = {
+        ("R", "CC"): 0,
+        ("R", "MLO"): 1,
+        ("L", "CC"): 2,
+        ("L", "MLO"): 3,
+    }.get(view_key, 4)
+    return (*ttc_priority, view_priority)
+
+
+def build_exam_row_lookup(data: pd.DataFrame):
+    """Map ``(patient_id, study_date)`` to one row for the whole exam.
+
+    This lookup aggregates all rows for the exam and picks the one carrying the
+    earliest time-to-cancer (falling back to R_CC for cancer-free exams).
+    """
+    lookup = {}
+    for _, row in data.iterrows():
+        key = (str(row["patient_id"]), row["study_date_anon"])
+        previous = lookup.get(key)
+        if previous is None or _exam_row_priority(row) < _exam_row_priority(previous):
+            lookup[key] = row
+    return lookup
+
+
 def load_image_tensor(path: Path) -> torch.Tensor:
     with Image.open(path) as img:
         arr = np.array(img)
