@@ -49,17 +49,39 @@ class LongitudinalFeatureProcessor(nn.Module):
             self.encoder.train()
 
     @staticmethod
+    def _as_gray_batch(x):
+        """
+        Normalize a grayscale image batch to [B, 1, H, W].
+
+        Accepts [B, H, W], [B, 1, H, W], or tensors with extra leading
+        singleton dimensions such as [B, 1, 1, H, W].
+        """
+        if x.ndim == 3:
+            x = x.unsqueeze(1)
+
+        while x.ndim > 4 and x.shape[1] == 1:
+            x = x.squeeze(1)
+
+        if x.ndim != 4 or x.shape[1] != 1:
+            raise ValueError(
+                "Expected grayscale images with shape [B, 1, H, W] "
+                f"(or [B, H, W]), got {tuple(x.shape)}."
+            )
+        return x
+
+    @staticmethod
     def _to_3ch(x):
         """
-        Convert grayscale images to 3-channel format for encoder compatibility.
+        Convert a grayscale image batch to 3-channel format for the encoder.
 
         Args:
-            x: Grayscale tensor [B, 1, H, W]
+            x: Grayscale tensor [B, 1, H, W] or [B, H, W]. Leading singleton
+               dimensions are removed (e.g. [B, 1, 1, H, W] -> [B, 1, H, W]).
 
         Returns:
             3-channel expanded tensor [B, 3, H, W] (channels repeated)
         """
-        return x.expand(-1, 3, -1, -1)
+        return LongitudinalFeatureProcessor._as_gray_batch(x).expand(-1, 3, -1, -1)
 
     def _process_view(
         self, img_cur, img_pri, time_gap):
@@ -77,6 +99,10 @@ class LongitudinalFeatureProcessor(nn.Module):
         Returns:
             Longitudinal features concatenating current, prior, and difference [B, 3*C, H, W]
         """
+        # Normalize image shapes before both the encoder and registration net.
+        img_cur = self._as_gray_batch(img_cur)
+        img_pri = self._as_gray_batch(img_pri)
+
         # Convert to 3-channel
         f_cur = self.encoder(self._to_3ch(img_cur))
         f_pri = self.encoder(self._to_3ch(img_pri))

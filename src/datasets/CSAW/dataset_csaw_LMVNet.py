@@ -88,10 +88,10 @@ class BreastCancerRiskDatasetCSAWCCLMVNet(Dataset):
         previous_image_mlo = self._load_image(pri_mlo.filename)
 
         if self.transform is not None:
-            current_image_cc = self.transform(current_image_cc)
-            current_image_mlo = self.transform(current_image_mlo)
-            previous_image_cc = self.transform(previous_image_cc)
-            previous_image_mlo = self.transform(previous_image_mlo)
+            current_image_cc = self._apply_transform(current_image_cc)
+            current_image_mlo = self._apply_transform(current_image_mlo)
+            previous_image_cc = self._apply_transform(previous_image_cc)
+            previous_image_mlo = self._apply_transform(previous_image_mlo)
 
         if self.mode == "train" and torch.rand(1).item() < 0.5:
             images = torch.stack([
@@ -129,6 +129,25 @@ class BreastCancerRiskDatasetCSAWCCLMVNet(Dataset):
             "density": map_density(curr_row["density_group"]),
             "cancer_type": map_cancer_type(curr_row["x_type"]),
         }
+
+    def _apply_transform(self, image: torch.Tensor) -> torch.Tensor:
+        """Apply the transform while preserving the [1, H, W] image contract."""
+        if self.transform is None:
+            return image
+
+        image = self.transform(image)
+
+        while image.ndim > 3 and image.shape[0] == 1:
+            image = image.squeeze(0)
+        if image.ndim == 2:
+            image = image.unsqueeze(0)
+
+        if image.ndim != 3 or image.shape[0] != 1:
+            raise ValueError(
+                "Transforms must return a single grayscale image; "
+                f"got shape {tuple(image.shape)}."
+            )
+        return image
 
     def _get_h5(self) -> h5py.File:
         """Open one read-only HDF5 handle per worker process."""
