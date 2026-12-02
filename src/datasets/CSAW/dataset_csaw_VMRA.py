@@ -81,7 +81,7 @@ class BreastCancerRiskDatasetCSAWVMRA(Dataset):
             raise IndexError(f"Index {index} out of range.")
 
         sample = self.samples[index]
-        view_order = ["L_CC", "L_MLO", "R_CC", "R_MLO"]
+        view_order = ["L_CC", "R_CC", "L_MLO", "R_MLO"]
 
         prior_images = torch.stack([
             self._load_image(sample.prior_views[view].filename)
@@ -186,7 +186,7 @@ class BreastCancerRiskDatasetCSAWVMRA(Dataset):
         return image_data
 
     def _build_samples(self) -> list[CSAWPairSample]:
-        required_views = {"L_CC", "L_MLO", "R_CC", "R_MLO"}
+        required_views = {"L_CC", "R_CC", "L_MLO", "R_MLO"}
         samples = []
 
         for patient_id, exams_by_year in self.image_data.items():

@@ -96,7 +96,7 @@ class BreastCancerRiskDatasetEMBEDVMRA(Dataset):
             raise IndexError(f"Index {idx} outside dataset length {len(self)}")
 
         sample = self.samples[idx]
-        view_names = ["L_CC", "L_MLO", "R_CC", "R_MLO"]
+        view_names = ["L_CC", "R_CC", "L_MLO", "R_MLO"]
         prior_records = [
             self.image_data[sample.patient_id][sample.prior_date][v]
             for v in view_names
@@ -208,7 +208,7 @@ class BreastCancerRiskDatasetEMBEDVMRA(Dataset):
         return data
 
     def _build_longitudinal_samples(self):
-        samples, required = [], {"L_CC", "L_MLO", "R_CC", "R_MLO"}
+        samples, required = [], {"L_CC", "R_CC", "L_MLO", "R_MLO"}
 
         for pid, date_dict in self.image_data.items():
             dates = sorted(date_dict.keys())

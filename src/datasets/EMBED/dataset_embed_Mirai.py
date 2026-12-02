@@ -98,7 +98,7 @@ class BreastCancerRiskDatasetEMBEDMirai(Dataset):
             raise IndexError(f"Index {index} outside dataset length {len(self)}")
 
         sample = self.samples[index]
-        records = [sample.views[k] for k in ("L_CC", "L_MLO", "R_CC", "R_MLO")]
+        records = [sample.views[k] for k in ("L_CC", "R_CC", "L_MLO", "R_MLO")]
 
         # Each image is [H, W]; stacked images are [4, H, W].
         images = torch.stack([self._read_image_tensor(r.filename) for r in records])
@@ -217,7 +217,7 @@ class BreastCancerRiskDatasetEMBEDMirai(Dataset):
 
     def _build_samples(self):
         samples = []
-        required_views = {"L_CC", "L_MLO", "R_CC", "R_MLO"}
+        required_views = {"L_CC", "R_CC", "L_MLO", "R_MLO"}
 
         for patient_id, date_dict in self.image_data.items():
             for study_date, views in date_dict.items():

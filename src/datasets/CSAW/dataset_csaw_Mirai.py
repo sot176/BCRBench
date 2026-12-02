@@ -85,8 +85,8 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
 
         records = [
             exam["L_CC"],
-            exam["L_MLO"],
             exam["R_CC"],
+            exam["L_MLO"],
             exam["R_MLO"],
         ]
         image_tensors = [self._load_image(record.filename) for record in records]
@@ -170,7 +170,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         return image_data
 
     def _build_samples(self) -> list[CSAWExamSample]:
-        required_views = {"L_CC", "L_MLO", "R_CC", "R_MLO"}
+        required_views = {"L_CC", "R_CC", "L_MLO", "R_MLO"}
         samples = []
 
         for patient_id, exams_by_year in self.image_data.items():
