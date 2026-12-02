@@ -121,7 +121,7 @@ class LongitudinalFeatureProcessor(nn.Module):
         f_diff = f_diff_encoded.permute(1, 2, 0).view(B, C, H, W)
 
         # Step 3: Concatenate current, prior aligned, and temporal difference features
-        f_long = torch.cat([f_cur, f_pri, f_diff], dim=1)  # [B, 3*C, H, W]
+        f_long = torch.cat([f_cur, f_pri_aligned, f_diff], dim=1)  # [B, 3*C, H, W]
         return f_long
 
     @staticmethod
