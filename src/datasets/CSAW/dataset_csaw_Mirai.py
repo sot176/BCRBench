@@ -15,6 +15,7 @@ from torch.utils.data import Dataset
 from .utils import (
     load_tabular_data,
     build_survival_target,
+    build_exam_row_lookup,
     clean_time_to_cancer,
     clean_followup_years,
     map_density,
@@ -70,6 +71,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
 
         self.data = load_tabular_data(csv_file)
         self.row_lookup = self._build_row_lookup()
+        self.exam_row_lookup = build_exam_row_lookup(self.data)
         self.image_data = self._load_image_data()
         self.samples = self._build_samples()
 
@@ -95,7 +97,10 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
             image_tensors = [self.transform(image).squeeze(0) for image in image_tensors]
 
         images = torch.stack(image_tensors)
-        curr_row = self._lookup_row(exam["R_CC"])
+        # Use exam-level metadata: years_to_cancer is only filled on the rows
+        # of the breast that developed cancer, so an exam-level lookup captures
+        # a cancer in either the left or the right breast.
+        curr_row = self._lookup_exam_row(sample.patient_id, sample.exam_year)
 
         curr_ttc = clean_time_to_cancer(curr_row["years_to_cancer"])
         curr_fu = clean_followup_years(curr_row["years_to_last_followup"])
@@ -218,6 +223,15 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         if row is None:
             raise KeyError(f"No CSV row matched image {record.filename}.")
         return row
+
+    def _lookup_exam_row(self, patient_id: str, exam_year: int) -> dict:
+        key = (str(patient_id), int(exam_year))
+        try:
+            return self.exam_row_lookup[key]
+        except KeyError as exc:
+            raise KeyError(
+                f"No CSV row matched exam ({patient_id}, {exam_year})"
+            ) from exc
 
     def __getstate__(self):
         state = self.__dict__.copy()

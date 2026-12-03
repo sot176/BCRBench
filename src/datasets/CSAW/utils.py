@@ -87,3 +87,52 @@ def build_row_lookup(df):
         lookup[key] = row
 
     return lookup
+
+
+def _exam_row_priority(row) -> tuple:
+    """Rank CSV rows for selecting one representative row per exam.
+
+    In CSAW ``years_to_cancer`` is only filled on the rows belonging to the
+    breast that developed cancer.  A row carrying a time-to-cancer value
+    therefore wins over a row with a missing value, and the earliest cancer
+    wins when both breasts have one.  For cancer-free exams all values are
+    missing, so prefer the historical R_CC lookup order.
+    """
+    raw_ttc = row.get("years_to_cancer")
+    try:
+        ttc = None if pd.isna(raw_ttc) else float(raw_ttc)
+        if ttc is not None and np.isnan(ttc):
+            ttc = None
+    except (TypeError, ValueError):
+        ttc = None
+
+    ttc_priority = (1, 0.0) if ttc is None else (0, ttc)
+
+    laterality = "L" if str(row.get("laterality", "")).strip() == "Left" else "R"
+    view = str(row.get("viewposition", "")).strip()
+    view_priority = {
+        ("R", "CC"): 0,
+        ("R", "MLO"): 1,
+        ("L", "CC"): 2,
+        ("L", "MLO"): 3,
+    }.get((laterality, view), 4)
+
+    return (*ttc_priority, view_priority)
+
+
+def build_exam_row_lookup(df):
+    """Map ``(patient_id, exam_year)`` to one row for the whole exam.
+
+    Aggregates all rows for the exam and picks the one carrying the earliest
+    time-to-cancer (falling back to R_CC for cancer-free exams), so a cancer
+    in either breast is reflected in the exam-level label.
+    """
+    lookup = {}
+
+    for _, row in df.iterrows():
+        key = (str(row["patient_id"]), int(row["exam_year"]))
+        previous = lookup.get(key)
+        if previous is None or _exam_row_priority(row) < _exam_row_priority(previous):
+            lookup[key] = row
+
+    return lookup
