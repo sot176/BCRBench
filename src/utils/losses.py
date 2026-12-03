@@ -2,6 +2,8 @@ import torch.nn.functional as F
 import torch
 import torch.nn as nn
 
+from .targets import build_categorical_target
+
 def loss_factory(args, criterion_POE=None, criterion_MV=None):
     """
     Returns a loss function for a given model.
@@ -10,7 +12,7 @@ def loss_factory(args, criterion_POE=None, criterion_MV=None):
 
         # Use their exact BCE loss
         criterion_BCE = risk_BCE_loss(num_years=args.num_output_neurons,
-            weight_loss=2
+            weight_loss=2,
         )
 
         def _compute_head_loss(risk, risk_label, years_last_followup, emb, log_var):
@@ -129,21 +131,10 @@ class risk_BCE_loss(nn.Module):
             self.weight_loss = weight_loss
 
     def build_survival_targets(self, risk_label, years_lfu, device):
-        B = risk_label.shape[0]
-
-        y_seq = torch.zeros((B, self.num_years), device=device)
-        y_mask = torch.ones((B, self.num_years), device=device)
-
-        followup = self.num_years - 1
-
-        for i in range(B):
-            if risk_label[i] < followup:
-                y_seq[i, risk_label[i]] = 1
-                y_mask[i, risk_label[i] + 1:] = 0
-            elif years_lfu[i] < followup:
-                y_mask[i, years_lfu[i] + 1:] = 0
-
-        return y_seq, y_mask
+        # OA-BreaCR's categorical one-hot target.
+        return build_categorical_target(
+            risk_label, years_lfu, self.num_years, device=device
+        )
 
     def forward(self, pred, risk_label, years_lfu):
         device = pred.device
