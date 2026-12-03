@@ -73,8 +73,8 @@ class ImgFeatAlign(BaseRiskModel):
         scale_y = Hf / Hi
 
         flow = flow.clone()  # avoid in-place ops on shared tensors
-        flow[:, 0] *= scale_x
-        flow[:, 1] *= scale_y
+        flow[:, 0] *= scale_y
+        flow[:, 1] *= scale_x
 
         return flow
 

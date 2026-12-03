@@ -387,10 +387,10 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
         )
 
         deformation[:, 0] *= (
-            f_cur.shape[-1] / img_cur.shape[-1]
+            f_cur.shape[-2] / img_cur.shape[-2]
         )
         deformation[:, 1] *= (
-            f_cur.shape[-2] / img_cur.shape[-2]
+            f_cur.shape[-1] / img_cur.shape[-1]
         )
 
         return self.feat_transformer(f_prior, deformation)

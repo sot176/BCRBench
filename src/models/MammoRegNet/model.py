@@ -261,7 +261,7 @@ class SpatialTransformer_block(nn.Module):
     def forward(self, src, flow):
         """
         src: input image tensor with shape b,c,h,w (c = 1)
-        flow: deformation field with shape b,c,h,w (c = 2) where the two channels represent (dx, dy) offsets.
+        flow: deformation field with shape b,c,h,w (c = 2) where the two channels represent (dy, dx) offsets.
         """
         shape = flow.shape[2:]  # h,w
 
