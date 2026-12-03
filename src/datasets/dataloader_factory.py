@@ -31,6 +31,11 @@ def _csaw_vmra(**kwargs):
     return _build_dataset(BreastCancerRiskDatasetCSAWVMRA, **kwargs)
 
 
+def _csaw_flexlmvnet(**kwargs):
+    from .CSAW.dataset_csaw_FlexLMV_Net import BreastCancerRiskDatasetCSAWFlexLMVNet
+    return _build_dataset(BreastCancerRiskDatasetCSAWFlexLMVNet, **kwargs)
+
+
 def _embed_mirai(**kwargs):
     from .EMBED.dataset_embed_Mirai import BreastCancerRiskDatasetEMBEDMirai
     return _build_dataset(BreastCancerRiskDatasetEMBEDMirai, **kwargs)
@@ -51,6 +56,11 @@ def _embed_vmra(**kwargs):
     return _build_dataset(BreastCancerRiskDatasetEMBEDVMRA, **kwargs)
 
 
+def _embed_flexlmvnet(**kwargs):
+    from .EMBED.dataset_embed_FlexLMV_Net import BreastCancerRiskDatasetEMBEDFlexLMVNet
+    return _build_dataset(BreastCancerRiskDatasetEMBEDFlexLMVNet, **kwargs)
+
+
 # ── Registry ─────────────────────────────────────────────────────
 DATASET_REGISTRY = {
     "CSAW": {
@@ -58,6 +68,7 @@ DATASET_REGISTRY = {
         "ImgFeatAlign": _csaw_imgfeatalign,
         "LMV-Net": _csaw_lmvnet,
         "VMRA-MaR": _csaw_vmra,
+        "FlexLMV-Net": _csaw_flexlmvnet,
         "OA-BreaCR": _csaw_imgfeatalign,   
     },
     "EMBED": {
@@ -65,6 +76,7 @@ DATASET_REGISTRY = {
         "ImgFeatAlign": _embed_imgfeatalign,
         "LMV-Net": _embed_lmvnet,
         "VMRA-MaR": _embed_vmra,
+        "FlexLMV-Net": _embed_flexlmvnet,
         "OA-BreaCR": _embed_imgfeatalign,
     },
 }
