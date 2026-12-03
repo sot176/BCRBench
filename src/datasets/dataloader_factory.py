@@ -3,6 +3,11 @@ from torch.utils.data import DataLoader
 
 
 def _build_dataset(dataset_class, **kwargs):
+    """Instantiate ``dataset_class`` with only the kwargs its ``__init__`` accepts.
+
+    Extra entries in ``kwargs`` not present in the constructor signature are
+    dropped, so callers can pass a superset of dataset arguments.
+    """
     sig = inspect.signature(dataset_class.__init__)
     valid_params = sig.parameters.keys()
 
@@ -12,51 +17,61 @@ def _build_dataset(dataset_class, **kwargs):
 
 # ── Lazy dataset builders ────────────────────────────────────────
 def _csaw_mirai(**kwargs):
+    """Build the CSAW exam-level Mirai dataset."""
     from .CSAW.dataset_csaw_Mirai import BreastCancerRiskDatasetCSAWMirai
     return _build_dataset(BreastCancerRiskDatasetCSAWMirai, **kwargs)
 
 
 def _csaw_imgfeatalign(**kwargs):
+    """Build the CSAW CC ImgFeatAlign dataset."""
     from .CSAW.dataset_csaw_ImgFeatAlign import BreastCancerRiskDatasetCSAWCCImgFeatAlign
     return _build_dataset(BreastCancerRiskDatasetCSAWCCImgFeatAlign, **kwargs)
 
 
 def _csaw_lmvnet(**kwargs):
+    """Build the CSAW CC LMV-Net dataset."""
     from .CSAW.dataset_csaw_LMVNet import BreastCancerRiskDatasetCSAWCCLMVNet
     return _build_dataset(BreastCancerRiskDatasetCSAWCCLMVNet, **kwargs)
 
 
 def _csaw_vmra(**kwargs):
+    """Build the CSAW VMRA-MaR dataset."""
     from .CSAW.dataset_csaw_VMRA import BreastCancerRiskDatasetCSAWVMRA
     return _build_dataset(BreastCancerRiskDatasetCSAWVMRA, **kwargs)
 
 
 def _csaw_flexlmvnet(**kwargs):
+    """Build the CSAW FlexLMV-Net dataset."""
     from .CSAW.dataset_csaw_FlexLMV_Net import BreastCancerRiskDatasetCSAWFlexLMVNet
     return _build_dataset(BreastCancerRiskDatasetCSAWFlexLMVNet, **kwargs)
 
 
 def _embed_mirai(**kwargs):
+    """Build the EMBED exam-level Mirai dataset."""
     from .EMBED.dataset_embed_Mirai import BreastCancerRiskDatasetEMBEDMirai
     return _build_dataset(BreastCancerRiskDatasetEMBEDMirai, **kwargs)
 
 
 def _embed_imgfeatalign(**kwargs):
+    """Build the EMBED CC ImgFeatAlign dataset."""
     from .EMBED.dataset_embed_ImgFeatAlign import BreastCancerRiskDatasetEMBEDImgFeatAlign
     return _build_dataset(BreastCancerRiskDatasetEMBEDImgFeatAlign, **kwargs)
 
 
 def _embed_lmvnet(**kwargs):
+    """Build the EMBED LMV-Net dataset."""
     from .EMBED.dataset_embed_LMVNet import BreastCancerRiskDatasetEMBEDLMVNet
     return _build_dataset(BreastCancerRiskDatasetEMBEDLMVNet, **kwargs)
 
 
 def _embed_vmra(**kwargs):
+    """Build the EMBED VMRA-MaR dataset."""
     from .EMBED.dataset_embed_VMRA import BreastCancerRiskDatasetEMBEDVMRA
     return _build_dataset(BreastCancerRiskDatasetEMBEDVMRA, **kwargs)
 
 
 def _embed_flexlmvnet(**kwargs):
+    """Build the EMBED FlexLMV-Net dataset."""
     from .EMBED.dataset_embed_FlexLMV_Net import BreastCancerRiskDatasetEMBEDFlexLMVNet
     return _build_dataset(BreastCancerRiskDatasetEMBEDFlexLMVNet, **kwargs)
 

@@ -158,9 +158,29 @@ def bootstrap_auc(event_times, predictions, event_observed, n_bootstrap=2000, al
 
 def compute_auc_x_year_auc(probs, censor_times, golds):
     """
-    Compute AUC for each year from 1 to 5 given predicted probabilities, censoring times, and event labels.
+    Compute year-wise AUC for follow-up years 1..5.
+
+    Args:
+        probs: Predicted risk scores (N, 5); column k is the score for year k+1.
+        censor_times: Event or censoring time in years (N,).
+        golds: Event indicators (1 if the event was observed) (N,).
+
+    Returns:
+        dict[int, float]: AUC keyed by 0-based follow-up year (0 -> year 1).
+            Undefined years are returned as NaN.
+
+    Note:
+        Uses ``roc_auc_score(..., average="samples")`` on the per-year binary
+        labels; failures (e.g. only one class present in a year) are caught and
+        recorded as NaN.
     """
     def include_exam_and_determine_label(prob_arr, censor_time, gold, followup):
+        """Decide whether a sample is evaluable at ``followup`` and its label.
+
+        Returns ``(included, label)``: ``included`` is True for observed events
+        at or before ``followup`` and for samples still at risk past
+        ``followup``; ``label`` is True only for the observed-event case.
+        """
         valid_pos = gold == 1 and censor_time <= followup
         valid_neg = censor_time >= followup
         included = valid_pos or valid_neg
@@ -190,7 +210,7 @@ def compute_auc_x_year_auc(probs, censor_times, golds):
 
 
 # --------------------------------------
-# Performance acorss cancer subtypes
+# Performance across cancer subtypes
 # ---------------------------------------
 
 def bootstrap_auc_by_cancer_type(
@@ -277,8 +297,27 @@ def bootstrap_c_index_by_cancer_type(
     censoring_dist,
     n_bootstrap=2000,
     alpha=0.05,
-        save_json_path=None,
+    save_json_path=None,
 ):
+    """
+    Compute bootstrap confidence intervals for the C-index per cancer type.
+
+    Categories with fewer than 10 samples or fewer than 5 observed events are
+    reported as ``(None, (None, None))``.
+
+    Args:
+        event_times: Event or censoring times (N,).
+        predictions: Predicted risk scores (N, 5).
+        event_observed: Event indicators (1 if observed) (N,).
+        cancer_categories: Cancer-type labels (N,).
+        censoring_dist: Censoring distribution for IPCW calculation.
+        n_bootstrap: Number of bootstrap samples (default=2000).
+        alpha: Significance level for confidence intervals (default=0.05).
+        save_json_path: Currently unused; accepted for API symmetry.
+
+    Returns:
+        dict: Cancer type -> (mean_c_index, (lower, upper)).
+    """
     categories = np.unique(cancer_categories)
     results = {}
 
@@ -376,7 +415,7 @@ def auc_by_cancer_type(
 
 
 # --------------------------------------
-# Performance acorss density categories
+# Performance across density categories
 # ---------------------------------------
 
 def compute_auc_by_density_category(predictions, event_times, event_observed, density_categories):
@@ -445,90 +484,6 @@ def compute_c_index_by_density(event_times, predictions, event_observed, density
     return c_indexes_by_density
 
 
-def bootstrap_c_index_by_density(
-    event_times,
-    predictions,
-    event_observed,
-    density_categories,
-    censoring_dist,
-    n_bootstrap=2000,
-    alpha=0.05,
-    save_json_path=None,
-):
-    """
-    Compute bootstrap confidence intervals for concordance index by density categories,
-    optionally saving the bootstrap samples to a JSON file.
-
-    Args:
-        event_times: Array of event/censoring times (N,)
-        predictions: Array of predicted risk scores (N,)
-        event_observed: Binary array indicating event occurrence (N,)
-        density_categories: Array of categorical density labels (N,), values in ["A", "B", "C", "D"]
-        censoring_dist: Censoring distribution for IPCW calculation
-        n_bootstrap: Number of bootstrap samples (default=2000)
-        alpha: Significance level for confidence intervals (default=0.05)
-        save_json_path: Optional path to save bootstrap results JSON file (default=None)
-
-    Returns:
-        c_index_summary_by_density: Dict mapping density categories to
-                                   (mean_c_index, (lower_CI, upper_CI)) tuples.
-    """
-
-    c_index_results_by_density = {density: [] for density in ["A", "B", "C", "D"]}
-    density_categories = np.array([map_density(v) for v in density_categories])
-
-    for density in ["A", "B", "C", "D"]:
-        density_indices = np.where(density_categories == density)[0]
-        if len(density_indices) == 0:
-            continue
-
-        event_times_density = event_times[density_indices]
-        predictions_density = predictions[density_indices]
-        event_observed_density = event_observed[density_indices]
-
-        cases = np.where(event_observed_density == 1)[0]
-        controls = np.where(event_observed_density==0)[0]
-
-        for _ in range(n_bootstrap):
-            sample_cases = resample(cases, replace=True, n_samples=len(cases))
-            sample_controls = resample(controls, replace=True, n_samples=len(controls))
-
-            indices = np.concatenate([sample_cases, sample_controls])
-            event_times_sample = event_times_density[indices]
-            predictions_sample = predictions_density[indices]
-            event_observed_sample = event_observed_density[indices]
-
-            c_index = concordance_index_ipcw(
-                event_times_sample,
-                predictions_sample,
-                event_observed_sample,
-                censoring_dist,
-            )
-            c_index_results_by_density[density].append(c_index)
-
-    if save_json_path is not None:
-        filename = "mbox_plots_c_index_density_results.json"
-        file_path = os.path.join(save_json_path, filename)
-        c_index_serializable = {
-            density: list(map(float, values))
-            for density, values in c_index_results_by_density.items()
-        }
-        with open(file_path, "w") as f:
-            json.dump(c_index_serializable, f)
-        print(f"[INFO] Saved bootstrap C-index samples to {file_path}")
-
-    c_index_summary_by_density = {}
-    for density, c_index_values in c_index_results_by_density.items():
-        if c_index_values:
-            lower = np.percentile(c_index_values, 100 * alpha / 2)
-            upper = np.percentile(c_index_values, 100 * (1 - alpha / 2))
-            c_index_summary_by_density[density] = (np.mean(c_index_values), (lower, upper))
-        else:
-            c_index_summary_by_density[density] = (None, (None, None))
-
-    return c_index_summary_by_density, c_index_results_by_density
-
-
 def bootstrap_auc_by_density(
     event_times,
     predictions,
@@ -538,7 +493,19 @@ def bootstrap_auc_by_density(
     alpha=0.05,
 ):
     """
-    Compute bootstrap confidence intervals for AUC by density categories
+    Compute bootstrap confidence intervals for AUC per density category.
+
+    Args:
+        event_times: Event or censoring times (N,).
+        predictions: Predicted risk scores (N, 5).
+        event_observed: Event indicators (1 if observed) (N,).
+        density_categories: Density labels (N,), values in {"A", "B", "C", "D"}.
+        n_bootstrap: Number of bootstrap samples (default=2000).
+        alpha: Significance level for confidence intervals (default=0.05).
+
+    Returns:
+        dict: Density category -> {year label -> (mean_auc, (lower, upper))}.
+            Categories/years without evaluable samples are (None, (None, None)).
     """
 
     auc_results_by_density = {
@@ -612,7 +579,22 @@ def bootstrap_c_index_by_density(
     save_json_path=None,
 ):
     """
-    Compute bootstrap confidence intervals for concordance index by density categories
+    Compute bootstrap confidence intervals for the C-index per density category.
+
+    Args:
+        event_times: Event or censoring times (N,).
+        predictions: Predicted risk scores (N, 5).
+        event_observed: Event indicators (1 if observed) (N,).
+        density_categories: Density labels (N,), values in {"A", "B", "C", "D"}.
+        censoring_dist: Censoring distribution for IPCW calculation.
+        n_bootstrap: Number of bootstrap samples (default=2000).
+        alpha: Significance level for confidence intervals (default=0.05).
+        save_json_path: If given, save the raw bootstrap samples as JSON here.
+
+    Returns:
+        c_index_summary_by_density: Density category ->
+            (mean_c_index, (lower, upper)).
+        c_index_results_by_density: Density category -> list of bootstrap values.
     """
 
     c_index_results_by_density = {d: [] for d in ["A", "B", "C", "D"]}
@@ -689,7 +671,7 @@ def bootstrap_c_index_by_density(
 
 
 # --------------------------------------
-# Performance acorss race categories
+# Performance across race categories
 # ---------------------------------------
 
 def bootstrap_auc_by_race(
@@ -701,7 +683,19 @@ def bootstrap_auc_by_race(
     alpha=0.05,
 ):
     """
-    Compute bootstrap confidence intervals for AUC by race categories.
+    Compute bootstrap confidence intervals for AUC per race category.
+
+    Args:
+        event_times: Event or censoring times (N,).
+        predictions: Predicted risk scores (N, 5).
+        event_observed: Event indicators (1 if observed) (N,).
+        race_categories: Race labels (N,); blank/missing values map to "Unknown".
+        n_bootstrap: Number of bootstrap samples (default=2000).
+        alpha: Significance level for confidence intervals (default=0.05).
+
+    Returns:
+        dict: Race -> {year label -> (mean_auc, (lower, upper))}.
+            Categories/years without evaluable samples are (None, (None, None)).
     """
 
     race_categories = np.array([
@@ -785,7 +779,21 @@ def bootstrap_c_index_by_race(
     save_json_path=None,
 ):
     """
-       Compute bootstrap confidence intervals for C-index by race categories.
+    Compute bootstrap confidence intervals for the C-index per race category.
+
+    Args:
+        event_times: Event or censoring times (N,).
+        predictions: Predicted risk scores (N, 5).
+        event_observed: Event indicators (1 if observed) (N,).
+        race_categories: Race labels (N,); blank/missing values map to "Unknown".
+        censoring_dist: Censoring distribution for IPCW calculation.
+        n_bootstrap: Number of bootstrap samples (default=2000).
+        alpha: Significance level for confidence intervals (default=0.05).
+        save_json_path: If given, save the raw bootstrap samples as JSON here.
+
+    Returns:
+        cindex_summary_by_race: Race -> (mean_c_index, (lower, upper)).
+        cindex_results_by_race: Race -> list of bootstrap values.
     """
 
     race_categories = np.array([

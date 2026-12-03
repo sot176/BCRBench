@@ -16,6 +16,7 @@ def loss_factory(args, criterion_POE=None, criterion_MV=None):
         )
 
         def _compute_head_loss(risk, risk_label, years_last_followup, emb, log_var):
+            """Compute the BCE (+ optional MV and POE terms) for a single risk head."""
             risk_label = risk_label.clone()
             years_last_followup = years_last_followup.clone()
 
@@ -55,6 +56,7 @@ def loss_factory(args, criterion_POE=None, criterion_MV=None):
             return loss
 
         def oa_breacr_loss(outputs, batch, model_risk):
+            """OA-BreaCR loss: registration loss + weighted BCE/MV/POE per head."""
             device = next(model_risk.parameters()).device
             total_loss = torch.tensor(0.0, device=device)
 
@@ -82,8 +84,9 @@ def loss_factory(args, criterion_POE=None, criterion_MV=None):
         return oa_breacr_loss
 
     else:
-        # Default BCE-only for Mirai, ImgFeatAlign, LMV-Net, VMRA-MaR
+        # Default BCE-only for Mirai, ImgFeatAlign, LMV-Net, VMRA-MaR, FlexLMV-Net
         def default_loss(outputs, batch, model_risk):
+            """BCE-only loss summed over all risk heads."""
             risk_heads = model_risk.get_risk_heads(outputs, batch)
             total_loss = torch.tensor(0.0, device=next(model_risk.parameters()).device)
             head_weights = {"multi": 1.0, "cc": 0.2, "mlo": 0.2,
@@ -104,7 +107,16 @@ def loss_factory(args, criterion_POE=None, criterion_MV=None):
 #########################################################################
 
 def get_risk_loss_BCE(pred, y_true, y_mask):
+    """Masked, sum-reduced binary cross-entropy with logits.
 
+    Args:
+        pred: Logits (B, T).
+        y_true: Binary targets (B, T).
+        y_mask: Per-element weights; zeroed entries do not contribute.
+
+    Returns:
+        Scalar loss (``0.0`` when the mask is empty).
+    """
     y_mask = y_mask.to(pred.device)
     y_true = y_true.to(pred.device)
 
@@ -125,18 +137,43 @@ def get_risk_loss_BCE(pred, y_true, y_mask):
 
  
 class risk_BCE_loss(nn.Module):
+    """Masked BCE on softmax probabilities for OA-BreaCR's categorical head.
+
+    Targets are built internally as a one-hot over the output classes (see
+    :meth:`build_survival_targets`) rather than read from the batch.
+    """
+
     def __init__(self, num_years, weight_loss=2):
+            """
+            Args:
+                num_years: Number of output classes (5 event years + 1 no-event).
+                weight_loss: Scalar multiplier applied to the final loss.
+            """
             super().__init__()
             self.num_years = num_years
             self.weight_loss = weight_loss
 
     def build_survival_targets(self, risk_label, years_lfu, device):
+        """Return the OA-BreaCR one-hot ``(target, mask)`` for a batch.
+
+        Args:
+            risk_label: 0-indexed event year, equal to ``num_years - 1`` for controls.
+            years_lfu: Years of follow-up.
+            device: Device for the returned tensors.
+        """
         # OA-BreaCR's categorical one-hot target.
         return build_categorical_target(
             risk_label, years_lfu, self.num_years, device=device
         )
 
     def forward(self, pred, risk_label, years_lfu):
+        """Compute the weighted BCE loss for OA-BreaCR.
+
+        Args:
+            pred: Logits (B, num_years).
+            risk_label: 0-indexed event-year labels (B,).
+            years_lfu: Follow-up years per sample (B,).
+        """
         device = pred.device
 
         # Build targets inside loss
@@ -165,8 +202,21 @@ class risk_BCE_loss(nn.Module):
 #########################################################################
 
 class MeanVarianceLoss(nn.Module):
+    """Mean-variance ordinal loss for an event-year distribution.
+
+    Penalises the gap between the predicted mean year and the target year
+    (``lambda_1``) and the spread of the predicted distribution around that
+    mean (``lambda_2``).
+    """
 
     def __init__(self, lambda_1=0.2, lambda_2=0.05, cumpet_ce_loss=False, start_label=0):
+        """
+        Args:
+            lambda_1: Weight of the mean term.
+            lambda_2: Weight of the variance term.
+            cumpet_ce_loss: Retained for API compatibility; unused here.
+            start_label: Offset added to class indices when computing the mean year.
+        """
         super().__init__()
         self.lambda_1 = lambda_1
         self.lambda_2 = lambda_2
@@ -174,6 +224,15 @@ class MeanVarianceLoss(nn.Module):
         self.start_label = start_label
 
     def forward(self, input, target_label, years_last_followup, weights=None):
+        """Compute the mean-variance loss.
+
+        Args:
+            input: Logits (B, num_classes).
+            target_label: 0-indexed event-year labels (B,).
+            years_last_followup: Follow-up years (B,); controls censored before
+                the horizon are excluded via the internal mask.
+            weights: Optional per-class weights for the two loss terms.
+        """
         class_dim = input.shape[-1]
 
         target_ = target_label.detach()
@@ -220,6 +279,7 @@ class MeanVarianceLoss(nn.Module):
 
 
 def BhattacharyyaDistance(u1, sigma1, u2, sigma2):
+    """Bhattacharyya distance between two diagonal Gaussians (per row)."""
     sigma_mean = (sigma1 + sigma2) / 2.0
     sigma_inv = 1.0 / (sigma_mean)
     dis1 = torch.sum(torch.pow(u1 - u2, 2) * sigma_inv, dim=1) / 8.0
@@ -229,10 +289,12 @@ def BhattacharyyaDistance(u1, sigma1, u2, sigma2):
 
 
 def HellingerDistance(u1, sigma1, u2, sigma2):
+    """Hellinger distance between two diagonal Gaussians (per row)."""
     return torch.pow(1.0 - torch.exp(-BhattacharyyaDistance(u1, sigma1, u2, sigma2)), 0.5)
 
 
 def WassersteinDistance(u1, sigma1, u2, sigma2):
+    """2-Wasserstein distance between two diagonal Gaussians (per row)."""
     dis1 = torch.sum(torch.pow(u1 - u2, 2), dim=1)
     dis2 = torch.sum(torch.pow(torch.pow(sigma1, 0.5) -
                                torch.pow(sigma2, 0.5), 2), dim=1)
@@ -240,6 +302,7 @@ def WassersteinDistance(u1, sigma1, u2, sigma2):
 
 
 def GeodesicDistance(u1, sigma1, u2, sigma2):
+    """Geodesic distance between two diagonal Gaussians (per row)."""
     u_dis = torch.pow(u1 - u2, 2)
     std1 = sigma1.sqrt()
     std2 = sigma2.sqrt()
@@ -251,22 +314,42 @@ def GeodesicDistance(u1, sigma1, u2, sigma2):
 
 
 def ForwardKLDistance(u1, sigma1, u2, sigma2):
+    """KL divergence KL(N1 || N2) between two diagonal Gaussians (per row)."""
     return -0.5 * torch.sum(torch.log(sigma1) - torch.log(sigma2) - torch.div(sigma1, sigma2)
                             - torch.div(torch.pow(u1 - u2, 2), sigma2) + 1, dim=1)
 
 
 def ReverseKLDistance(u2, sigma2, u1, sigma1):
+    """KL divergence KL(N2 || N1) between two diagonal Gaussians (per row)."""
     return -0.5 * torch.sum(torch.log(sigma1) - torch.log(sigma2) - torch.div(sigma1, sigma2)
                             - torch.div(torch.pow(u1 - u2, 2), sigma2) + 1, dim=1)
 
 
 def JDistance(u1, sigma1, u2, sigma2):
+    """Jeffreys (symmetric KL) distance between two diagonal Gaussians (per row)."""
     return ForwardKLDistance(u1, sigma1, u2, sigma2) + ForwardKLDistance(u2, sigma2, u1, sigma1)
 
 
 class ProbOrdiLoss(nn.Module):
+    """Product-of-experts ordinal latent loss (adapted from Li-Wanhua/POEs).
+
+    Combines a KL term on the latent embedding with a triplet-style ordinal
+    term that encourages latent distances to follow the ordering of the target
+    years. ``forward`` returns ``(None, kl, triplet, total)``.
+    """
+
     def __init__(self, distance='Bhattacharyya', alpha_coeff=0, beta_coeff=0, margin=0, main_loss_type='cls',
                  criterion='l1', start_label=0):
+        """
+        Args:
+            distance: Name of the distribution distance used by the triplet term.
+            alpha_coeff: Weight of the KL term.
+            beta_coeff: Weight of the ordinal-triplet term.
+            margin: Margin added to the triplet constraint.
+            main_loss_type: One of ``{"cls", "reg", "rank"}``.
+            criterion: Criterion name retained for API compatibility.
+            start_label: Offset retained for API compatibility.
+        """
         super(ProbOrdiLoss, self).__init__()
         self.alpha_coeff = float(alpha_coeff)
         self.beta_coeff = float(beta_coeff)
@@ -280,24 +363,39 @@ class ProbOrdiLoss(nn.Module):
         self.criterion = criterion
 
         if distance == 'Bhattacharyya':
-            self.distrance_f = BhattacharyyaDistance
+            self.distance_f = BhattacharyyaDistance
         elif distance == 'Wasserstein':
-            self.distrance_f = WassersteinDistance
+            self.distance_f = WassersteinDistance
         elif distance == 'JDistance':
-            self.distrance_f = JDistance
+            self.distance_f = JDistance
         elif distance == 'ForwardKLDistance':
-            self.distrance_f = ForwardKLDistance
+            self.distance_f = ForwardKLDistance
         elif distance == 'HellingerDistance':
-            self.distrance_f = HellingerDistance
+            self.distance_f = HellingerDistance
         elif distance == 'GeodesicDistance':
-            self.distrance_f = GeodesicDistance
+            self.distance_f = GeodesicDistance
         elif distance == 'ReverseKLDistance':
-            self.distrance_f = ReverseKLDistance
+            self.distance_f = ReverseKLDistance
         else:
             print('ERROR: this distance is not supported!')
-            self.distrance_f = None
+            self.distance_f = None
 
     def forward(self, logit, emb, log_var, target_label, years_last_followup, mh_target=None, use_sto=True, weights=None):
+        """Compute the KL and ordinal-triplet terms.
+
+        Args:
+            logit: Class logits (B, num_classes); only the class count is used.
+            emb: Latent means (B, D).
+            log_var: Latent log-variances (B, D).
+            target_label: 0-indexed event-year labels (B,).
+            years_last_followup: Follow-up years (B,); used for the internal mask.
+            mh_target: Unused; kept for API compatibility.
+            use_sto: Unused; kept for API compatibility.
+            weights: Unused; kept for API compatibility.
+
+        Returns:
+            tuple: ``(None, kl_loss, triple_loss, total_loss)``.
+        """
         device = logit.device  # use device of input tensors dynamically
 
         class_dim = logit.shape[-1]
@@ -322,12 +420,12 @@ class ProbOrdiLoss(nn.Module):
             offset_m = torch.eye(batch_size, device=device).to(dtype=target_dis.dtype)  # create on device dynamically
             target_dis = target_dis + offset_m * 1000
             target_dis[target_dis == 0] = 700
-            thrid_pos = torch.argmin(target_dis, dim=1)
+            third_pos = torch.argmin(target_dis, dim=1)
 
-            anchor_sign = torch.sign(torch.abs(target[anchor_pos] - target[second_pos]) - torch.abs(target[anchor_pos] - target[thrid_pos]))
+            anchor_sign = torch.sign(torch.abs(target[anchor_pos] - target[second_pos]) - torch.abs(target[anchor_pos] - target[third_pos]))
 
-            emb_dis_12 = self.distrance_f(emb[anchor_pos, :], var[anchor_pos, :], emb[second_pos, :], var[second_pos, :])
-            emb_dis_13 = self.distrance_f(emb[anchor_pos, :], var[anchor_pos, :], emb[thrid_pos, :], var[thrid_pos, :])
+            emb_dis_12 = self.distance_f(emb[anchor_pos, :], var[anchor_pos, :], emb[second_pos, :], var[second_pos, :])
+            emb_dis_13 = self.distance_f(emb[anchor_pos, :], var[anchor_pos, :], emb[third_pos, :], var[third_pos, :])
 
             anchor_cons = (emb_dis_13 - emb_dis_12) * anchor_sign.float() + self.margin
 

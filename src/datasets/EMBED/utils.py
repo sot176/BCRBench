@@ -83,6 +83,7 @@ def load_image_tensor(path: Path) -> torch.Tensor:
 
 
 def map_density(value) -> torch.Tensor:
+    """Map a numeric density value to an integer id in {1..4} (-1 if invalid)."""
     value = -1 if pd.isna(value) else int(value)
     return torch.tensor(value if value in {1, 2, 3, 4} else -1, dtype=torch.long)
 

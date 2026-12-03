@@ -1,5 +1,4 @@
 import argparse
-from email import parser
 import os
 import random
 import torch
@@ -12,6 +11,12 @@ from datasets import get_dataset_and_loader
 
 
 def parse_test_args():
+    """Parse evaluation CLI arguments and merge model-specific YAML defaults.
+
+    Returns:
+        argparse.Namespace: Parsed arguments, including any dynamic parameters
+            loaded from ``config/models/<model>.yaml``.
+    """
 
     parser = argparse.ArgumentParser()
 
@@ -78,6 +83,7 @@ def parse_test_args():
 
 
 def main():
+    """Entry point: build the test loader, load the checkpoint, and run evaluation."""
     args = parse_test_args()
     
     accelerator = Accelerator()

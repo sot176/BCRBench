@@ -60,6 +60,7 @@ def build_survival_target(n_years: int, time_to_cancer: int, followup: int):
 
 
 def map_density(x):
+    """Map a density group label ("A"-"C") to an integer id (-1 if unknown)."""
     return torch.tensor({"A": 1, "B": 2, "C": 3}.get(x, -1))
 
 

@@ -58,6 +58,19 @@ def concordance_index_ipcw(event_times, predictions, event_observed, censoring_d
 
 
 def _concordance_ratio(num_correct, num_tied, num_pairs):
+    """Return the concordance ratio, counting tied pairs as half a correct pair.
+
+    Args:
+        num_correct: Number of correctly ordered admissible pairs.
+        num_tied: Number of tied admissible pairs.
+        num_pairs: Total number of admissible pairs.
+
+    Returns:
+        float: ``(num_correct + num_tied / 2) / num_pairs``.
+
+    Raises:
+        ZeroDivisionError: If ``num_pairs`` is zero.
+    """
     if num_pairs == 0:
         raise ZeroDivisionError("No admissible pairs in the dataset.")
     return (num_correct + num_tied / 2) / num_pairs

@@ -22,6 +22,18 @@ from train import train_val
 from datasets import get_dataset_and_loader
 
 def setup_logging(path_logger, is_main_process):
+    """Configure the root logger with file and console handlers.
+
+    Handlers are attached only on the main process (to avoid duplicate logs in
+    distributed runs), and any pre-existing handlers are cleared first.
+
+    Args:
+        path_logger: Path to the log file.
+        is_main_process: Whether this is the main/rank-0 process.
+
+    Returns:
+        logging.Logger: The configured root logger.
+    """
     logger = logging.getLogger()
     logger.setLevel(logging.INFO)
 
