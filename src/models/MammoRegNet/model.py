@@ -13,6 +13,8 @@ from torch.distributions.normal import Normal
 
 
 class MammoRegNet(nn.Module):
+    """Image registration network used to align prior mammograms to the current one."""
+
     def __init__(
         self,
         in_channels: int = 1,
@@ -20,6 +22,13 @@ class MammoRegNet(nn.Module):
         dec_channels: int = 16,
         use_checkpoint: bool = True,
     ):
+        """
+        Args:
+            in_channels: Number of input image channels.
+            enc_channels: Base channel width of the encoder.
+            dec_channels: Base channel width of the decoder.
+            use_checkpoint: Use gradient checkpointing in the conv/attention blocks.
+        """
         super().__init__()
 
         self.Encoder = Conv_encoder(
@@ -37,6 +46,14 @@ class MammoRegNet(nn.Module):
         self.AffineTransformer = AffineTransformer_block(mode="bilinear")
 
     def forward(self, fixed, moving):
+        """Register ``moving`` to ``fixed``.
+
+        Returns:
+            tuple: ``(warped, flow, affined, affine_para)`` where ``warped`` is
+            the dense-flow warp of ``moving``, ``flow`` the dense deformation
+            field, and ``affined``/``affine_para`` the affine warp and its
+            6-parameter form.
+        """
         x_fix = self.Encoder(fixed)
         x_mov = self.Encoder(moving)
         flow, affine_para = self.Decoder(x_fix, x_mov)
@@ -52,9 +69,17 @@ class MammoRegNet(nn.Module):
 
 
 class Conv_encoder(nn.Module):
+    """Five-stage convolutional encoder returning a feature pyramid."""
+
     def __init__(
         self, in_channels: int, channel_num: int, use_checkpoint: bool = False
     ):
+        """
+        Args:
+            in_channels: Number of input image channels.
+            channel_num: Base channel width; each stage doubles it.
+            use_checkpoint: Use gradient checkpointing inside the conv blocks.
+        """
         super().__init__()
 
         self.conv_1 = Conv_block(in_channels, channel_num, use_checkpoint)
@@ -65,6 +90,7 @@ class Conv_encoder(nn.Module):
         self.downsample = nn.AvgPool2d(2, stride=2)
 
     def forward(self, x_in):
+        """Return the five-stage feature pyramid ``[x_1, ..., x_5]`` (coarsest last)."""
         x_1 = self.conv_1(x_in)
 
         x = self.downsample(x_1)
@@ -83,9 +109,17 @@ class Conv_encoder(nn.Module):
 
 
 class Trans_decoder(nn.Module):
+    """Swin-transformer decoder that predicts dense flow and affine parameters."""
+
     def __init__(
         self, in_channels: int, channel_num: int, use_checkpoint: bool = False
     ):
+        """
+        Args:
+            in_channels: Encoder channel width (per pyramid level).
+            channel_num: Base channel width of the decoder.
+            use_checkpoint: Use gradient checkpointing inside the transformer blocks.
+        """
         super().__init__()
 
         self.conv_1 = Conv_block(
@@ -162,6 +196,16 @@ class Trans_decoder(nn.Module):
         self.SpatialTransformer = SpatialTransformer_block(mode="bilinear")
 
     def forward(self, x_fix, x_mov):
+        """Decode multi-scale flow from fixed/moving encoder pyramids.
+
+        Args:
+            x_fix: Encoder feature pyramid for the fixed image.
+            x_mov: Encoder feature pyramid for the moving image.
+
+        Returns:
+            tuple: ``(flow_1, affine_para)`` - the full-resolution dense flow
+            field and the 6-parameter affine output.
+        """
         x_fix_1, x_fix_2, x_fix_3, x_fix_4, x_fix_5 = x_fix
         x_mov_1, x_mov_2, x_mov_3, x_mov_4, x_mov_5 = x_mov
 
@@ -228,7 +272,10 @@ class Trans_decoder(nn.Module):
 
 
 class AffineTransformer_block(nn.Module):
+    """Apply an affine warp from the decoder's residual 2x3 parameter matrix."""
+
     def __init__(self, mode="bilinear"):
+        """Args: mode: ``grid_sample`` interpolation mode."""
         super().__init__()
         self.mode = mode
 
@@ -254,7 +301,10 @@ class AffineTransformer_block(nn.Module):
 
 
 class SpatialTransformer_block(nn.Module):
+    """Apply a dense ``(dy, dx)`` deformation field to an image or feature map."""
+
     def __init__(self, mode="bilinear"):
+        """Args: mode: ``grid_sample`` interpolation mode."""
         super().__init__()
         self.mode = mode
 
@@ -289,12 +339,24 @@ class SpatialTransformer_block(nn.Module):
 
 
 class ResizeTransformer_block(nn.Module):
+    """Resample a signal by ``resize_factor`` and scale its magnitude to match.
+
+    Used to resize flow fields between pyramid levels while preserving the
+    physical displacement.
+    """
+
     def __init__(self, resize_factor, mode="bilinear"):
+        """
+        Args:
+            resize_factor: Scale factor; values <1 downsample, >1 upsample.
+            mode: Interpolation mode for ``F.interpolate``.
+        """
         super().__init__()
         self.factor = resize_factor
         self.mode = mode
 
     def forward(self, x):
+        """Return ``x`` resampled by the configured factor with magnitude scaled."""
         if self.factor < 1:
             # resize first to save memory
             x = F.interpolate(
@@ -313,9 +375,17 @@ class ResizeTransformer_block(nn.Module):
 
 
 class Conv_block(nn.Module):
+    """Two 3x3 convolutions with LeakyReLU and instance normalization."""
+
     def __init__(
         self, in_channels: int, out_channels: int, use_checkpoint: bool = False
     ):
+        """
+        Args:
+            in_channels: Input channel count.
+            out_channels: Output channel count.
+            use_checkpoint: Wrap the conv stack in gradient checkpointing.
+        """
         super().__init__()
         self.use_checkpoint = use_checkpoint
 
@@ -332,6 +402,7 @@ class Conv_block(nn.Module):
         self.LeakyReLU = nn.LeakyReLU(0.2)
 
     def Conv_forward(self, x_in):
+        """Run the two conv/activation/norm layers (checkpointing-friendly)."""
         x = self.Conv_1(x_in)
         x = self.LeakyReLU(x)
         x = self.norm_1(x)
@@ -343,6 +414,7 @@ class Conv_block(nn.Module):
         return x_out
 
     def forward(self, x_in):
+        """Apply the conv stack, optionally with gradient checkpointing."""
         if self.use_checkpoint and x_in.requires_grad:
             x_out = checkpoint.checkpoint(self.Conv_forward, x_in)
         else:
@@ -352,7 +424,17 @@ class Conv_block(nn.Module):
 
 
 class DeformHead_block(nn.Module):
+    """3x3 convolution predicting a 2-channel dense deformation field.
+
+    Weights are initialised near zero so the field starts close to identity.
+    """
+
     def __init__(self, in_channels: int, use_checkpoint: bool = False):
+        """
+        Args:
+            in_channels: Input channel count.
+            use_checkpoint: Wrap the head in gradient checkpointing.
+        """
         super().__init__()
         self.use_checkpoint = use_checkpoint
         self.reg_head = nn.Conv2d(
@@ -364,6 +446,7 @@ class DeformHead_block(nn.Module):
         self.reg_head.bias = nn.Parameter(torch.zeros(self.reg_head.bias.shape))
 
     def forward(self, x_in):
+        """Return the 2-channel deformation field (checkpointed if enabled)."""
         if self.use_checkpoint and x_in.requires_grad:
             x_out = checkpoint.checkpoint(self.reg_head, x_in)
         else:
@@ -373,7 +456,10 @@ class DeformHead_block(nn.Module):
 
 
 class AffineHead_block(nn.Module):
+    """Predict 6 affine parameters and convert them to a flow field."""
+
     def __init__(self, in_channels: int):
+        """Args: in_channels: Input channel count (spatially averaged first)."""
         super().__init__()
 
         self.affine_head_1 = nn.Linear(in_channels, in_channels // 2, bias=False)
@@ -382,6 +468,7 @@ class AffineHead_block(nn.Module):
         self.Tanh = nn.Tanh()
 
     def forward(self, x_in):
+        """Return ``(flow, affine_para)`` for an affine warp of ``x_in``."""
         x = torch.mean(x_in, dim=(2, 3))
         x = self.affine_head_1(x)
         x = self.ReLU(x)
@@ -423,7 +510,10 @@ class AffineHead_block(nn.Module):
 
 
 class PatchExpanding_block(nn.Module):
+    """Transposed-conv upsampling with channel reduction and layer norm."""
+
     def __init__(self, embed_dim: int):
+        """Args: embed_dim: Input channels; output channels are ``embed_dim // 2``."""
         super().__init__()
 
         self.up_conv = nn.ConvTranspose2d(
@@ -432,6 +522,7 @@ class PatchExpanding_block(nn.Module):
         self.norm = nn.LayerNorm(embed_dim // 2)
 
     def forward(self, x_in):
+        """Upsample spatially by 2x and halve the channel count."""
         x = self.up_conv(x_in)
         x = einops.rearrange(x, "b c h w -> b h w c")
         x = self.norm(x)
@@ -441,6 +532,8 @@ class PatchExpanding_block(nn.Module):
 
 
 class SwinTrans_stage_block(nn.Module):
+    """A stack of shifted-window Swin transformer blocks (one decoder stage)."""
+
     def __init__(
         self,
         embed_dim: int,
@@ -453,6 +546,18 @@ class SwinTrans_stage_block(nn.Module):
         attn_drop: float = 0.0,
         use_checkpoint: bool = False,
     ):
+        """
+        Args:
+            embed_dim: Feature dimension.
+            num_layers: Number of Swin blocks in the stage.
+            num_heads: Number of attention heads.
+            window_size: ``[Wh, Ww]`` attention window size.
+            mlp_ratio: MLP hidden-dimension multiplier.
+            qkv_bias: Add a bias to the QKV projection.
+            drop: Dropout rate.
+            attn_drop: Attention dropout rate.
+            use_checkpoint: Use gradient checkpointing inside the blocks.
+        """
         super().__init__()
 
         self.window_size = window_size
@@ -475,6 +580,7 @@ class SwinTrans_stage_block(nn.Module):
             self.blocks.append(block)
 
     def forward(self, x_in):
+        """Run the stage; alternating blocks apply no shift / a cyclic shift."""
         b, c, h, w = x_in.shape
         window_size, shift_size = get_window_size(
             (h, w), self.window_size, self.shift_size
@@ -492,6 +598,8 @@ class SwinTrans_stage_block(nn.Module):
 
 
 class SwinTrans_Block(nn.Module):
+    """A single Swin transformer block (window attention + MLP residual)."""
+
     def __init__(
         self,
         embed_dim: int,
@@ -504,6 +612,18 @@ class SwinTrans_Block(nn.Module):
         attn_drop: float = 0.0,
         use_checkpoint: bool = False,
     ):
+        """
+        Args:
+            embed_dim: Feature dimension.
+            num_heads: Number of attention heads.
+            window_size: ``[Wh, Ww]`` attention window size.
+            shift_size: ``[Sh, Sw]`` cyclic shift for shifted-window attention.
+            mlp_ratio: MLP hidden-dimension multiplier.
+            qkv_bias: Add a bias to the QKV projection.
+            drop: Dropout rate.
+            attn_drop: Attention dropout rate.
+            use_checkpoint: Use gradient checkpointing inside the block.
+        """
         super().__init__()
 
         self.window_size = window_size
@@ -526,6 +646,7 @@ class SwinTrans_Block(nn.Module):
         )
 
     def forward_part1(self, x_in, mask_matrix):
+        """Window-partitioned attention with optional cyclic shift (checkpointable)."""
         x = self.norm1(x_in)
 
         b, h, w, c = x.shape
@@ -572,11 +693,13 @@ class SwinTrans_Block(nn.Module):
         return x_out
 
     def forward_part2(self, x_in):
+        """MLP residual branch (checkpointable)."""
         x = self.norm2(x_in)
         x_out = self.mlp(x)
         return x_out
 
     def forward(self, x_in, mask_matrix=None):
+        """Apply the attention and MLP residual branches, optionally checkpointed."""
         if self.use_checkpoint and x_in.requires_grad:
             x = x_in + checkpoint.checkpoint(self.forward_part1, x_in, mask_matrix)
         else:
@@ -604,6 +727,15 @@ class MSA_block(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """
+        Args:
+            embed_dim: Feature dimension.
+            num_heads: Number of attention heads.
+            window_size: ``[Wh, Ww]`` window size for the relative-position table.
+            qkv_bias: Add a bias to the QKV projection.
+            attn_drop: Attention dropout rate.
+            proj_drop: Output projection dropout rate.
+        """
         super().__init__()
 
         self.embed_dim = embed_dim
@@ -687,7 +819,15 @@ class MSA_block(nn.Module):
 
 
 class MLP_block(nn.Module):
+    """Two-layer GELU MLP with dropout, used inside the transformer blocks."""
+
     def __init__(self, hidden_size: int, mlp_dim: int, dropout_rate: float = 0.0):
+        """
+        Args:
+            hidden_size: Input/output feature dimension.
+            mlp_dim: Hidden dimension.
+            dropout_rate: Dropout probability (must be in [0, 1]).
+        """
         super().__init__()
 
         if not (0 <= dropout_rate <= 1):
@@ -702,6 +842,7 @@ class MLP_block(nn.Module):
         self.GELU = nn.GELU()
 
     def forward(self, x_in):
+        """Apply the two linear layers with GELU and dropout."""
         x = self.linear1(x_in)
         x = self.GELU(x)
         x = self.drop1(x)
@@ -748,6 +889,15 @@ def compute_mask(dims, window_size, shift_size, device):
 
 
 def window_partition(x_in, window_size):
+    """Split ``(B, H, W, C)`` into flattened attention windows.
+
+    Args:
+        x_in: Feature map (B, H, W, C).
+        window_size: ``[Wh, Ww]`` window size.
+
+    Returns:
+        Tensor of shape ``(num_windows * B, Wh * Ww, C)``.
+    """
     b, h, w, c = x_in.shape
     x = x_in.view(
         b, h // window_size[0], window_size[0], w // window_size[1], window_size[1], c
@@ -762,6 +912,16 @@ def window_partition(x_in, window_size):
 
 
 def window_reverse(windows, window_size, dims):
+    """Inverse of :func:`window_partition`.
+
+    Args:
+        windows: Windowed tensor produced by ``window_partition``.
+        window_size: ``[Wh, Ww]`` window size.
+        dims: ``(B, H, W)`` of the original feature map.
+
+    Returns:
+        Reassembled tensor ``(B, H, W, C)``.
+    """
     b, h, w = dims
     x = windows.view(
         b, h // window_size[0], w // window_size[1], window_size[0], window_size[1], -1
@@ -772,6 +932,19 @@ def window_reverse(windows, window_size, dims):
 
 
 def get_window_size(x_size, window_size, shift_size=None):
+    """Clamp window (and optionally shift) sizes to the input spatial size.
+
+    Windows larger than the feature map are reduced to the feature size and the
+    corresponding shift is set to zero.
+
+    Args:
+        x_size: ``(H, W)`` of the feature map.
+        window_size: ``[Wh, Ww]`` requested window size.
+        shift_size: Optional ``[Sh, Sw]`` requested shift size.
+
+    Returns:
+        The clamped window size, or ``(window, shift)`` when ``shift_size`` is given.
+    """
     use_window_size = list(window_size)
     if shift_size is not None:
         use_shift_size = list(shift_size)
@@ -788,7 +961,13 @@ def get_window_size(x_size, window_size, shift_size=None):
 
 
 def trunc_normal_(tensor, mean=0.0, std=1.0, a=-2.0, b=2.0):
+    """Fill ``tensor`` in-place from a truncated normal distribution.
+
+    Values are drawn in ``[a, b]`` with the given ``mean``/``std``; the defaults
+    give a standard normal truncated to two standard deviations.
+    """
     def norm_cdf(x):
+        """Standard normal CDF, ``Phi(x)``."""
         return (1.0 + math.erf(x / math.sqrt(2.0))) / 2.0
 
     with torch.no_grad():

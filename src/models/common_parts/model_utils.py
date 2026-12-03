@@ -9,7 +9,16 @@ import math
 # -------------------------
 
 class SpatialTransformerBlock(nn.Module):
+    """Differentiable spatial warping of a feature map by a dense flow field.
+
+    The flow is expected in ``(dy, dx)`` channel order and in image-pixel units.
+    """
+
     def __init__(self, mode: str = "bilinear"):
+        """
+        Args:
+            mode: ``grid_sample`` interpolation mode (e.g. "bilinear").
+        """
         super().__init__()
         self.mode = mode
 
@@ -60,7 +69,20 @@ class SpatialTransformerBlock(nn.Module):
 # -------------------------
 
 class ContinuousPosEncoding(nn.Module):
+    """Sinusoidal positional encoding for a continuous time value.
+
+    Precomputes a table of sinusoidal embeddings over ``[0, max_time]`` and
+    linearly interpolates the embedding for a (possibly fractional) time gap.
+    """
+
     def __init__(self, dim, drop=0.1, max_time=5.0, num_steps=240):
+        """
+        Args:
+            dim: Embedding dimension (added to the input features).
+            drop: Dropout probability applied after adding the embedding.
+            max_time: Largest time value represented by the table.
+            num_steps: Number of table entries (interpolation resolution).
+        """
         super().__init__()
         self.dropout = nn.Dropout(drop)
         self.max_time = max_time
@@ -78,10 +100,15 @@ class ContinuousPosEncoding(nn.Module):
         self.register_buffer("pe", pe)
 
     def forward(self, x, times):
-        """
+        """Add a time-dependent positional embedding to ``x``.
+
         Args:
-            x:     (N, B, C)
-            times: (B,)
+            x: Input sequence (N, B, C).
+            times: Time value per batch element (B,).
+
+        Returns:
+            Tensor of the same shape as ``x`` with the interpolated embedding
+            added (then dropout applied).
         """
         # Normalize to index space
         t = torch.clamp(times, 0, self.max_time)
@@ -105,7 +132,18 @@ class ContinuousPosEncoding(nn.Module):
 # -------------------------
 
 class CumulativeProbabilityLayer(nn.Module):
+    """Predict cumulative logits from non-negative per-year hazards.
+
+    Outputs one logit per follow-up year, where year ``t`` accumulates the
+    hazards up to ``t`` (via a lower-triangular mask) plus a base hazard.
+    """
+
     def __init__(self, num_features, max_followup):
+        """
+        Args:
+            num_features: Input feature dimension.
+            max_followup: Number of follow-up years (= number of outputs).
+        """
         super().__init__()
 
         self.hazard_fc = nn.Linear(num_features, max_followup)
@@ -117,12 +155,14 @@ class CumulativeProbabilityLayer(nn.Module):
         self.register_buffer("triangular_mask", mask.T)
 
     def hazards(self, x):
+        """Return non-negative per-year hazards of shape (B, max_followup)."""
         return self.relu(self.hazard_fc(x))
 
     def forward(self, x):
-        """
-        Returns:
-            cumulative logits: [B, T]
+        """Return cumulative logits of shape (B, T = max_followup).
+
+        Args:
+            x: Input features (B, num_features).
         """
         hazards = self.hazards(x)  # [B, T]
         B, T = hazards.shape
