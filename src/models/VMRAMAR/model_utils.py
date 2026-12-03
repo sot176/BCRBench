@@ -16,12 +16,14 @@ FORMAL_VIEW_SEQUENCE = (
 
 
 def str2bool(value):
+    """Parse a boolean from a bool, int or string (e.g. "true", "1", "yes")."""
     if isinstance(value, bool):
         return value
     return str(value).lower() in {"true", "1", "yes", "y"}
 
 
 def parse_params(value):
+    """Parse a JSON string or mapping of parameters into a dict."""
     if value is None:
         return {}
     if isinstance(value, dict):
@@ -32,6 +34,7 @@ def parse_params(value):
 
 
 def parse_int_list(value, default):
+    """Parse an int, an iterable, or a string like "1,2" into a list of ints."""
     if value is None:
         value = default
 
@@ -51,6 +54,7 @@ def parse_int_list(value, default):
 
 
 def register_onconet_alias(onconet_module) -> None:
+    """Register the vendored ``onconet`` package under its expected import name."""
     sys.modules.setdefault("onconet", onconet_module)
 
     for key in list(sys.modules.keys()):
@@ -62,24 +66,28 @@ def register_onconet_alias(onconet_module) -> None:
 
 
 def freeze_encoder(encoder: nn.Module) -> None:
+    """Disable gradients on ``encoder`` and switch it to eval mode."""
     for param in encoder.parameters():
         param.requires_grad = False
     encoder.eval()
 
 
 def model_args(model):
+    """Return the args namespace stored on a (possibly wrapped) model."""
     if hasattr(model, "_model"):
         return model._model.args
     return model.args
 
 
 def get_img_repr_dim(image_encoder) -> int:
+    """Return the image encoder's output feature dimension."""
     if hasattr(image_encoder, "_model"):
         return image_encoder._model.args.img_only_dim
     return image_encoder.args.img_only_dim
 
 
 def resolve_module(root: nn.Module, name: str) -> nn.Module:
+    """Return the submodule ``name``, raising with close matches if absent."""
     modules = dict(root.named_modules())
     if name not in modules:
         matches = [key for key in modules if name in key]
@@ -91,6 +99,7 @@ def resolve_module(root: nn.Module, name: str) -> nn.Module:
 
 
 def setup_feature_map_hook(model, args) -> None:
+    """Register a forward hook that captures a named feature-map layer."""
     model.feature_map_layer_name = getattr(args, "feature_map_layer", "layer4_1")
     model._captured_feature_map = None
 
@@ -106,6 +115,7 @@ def setup_feature_map_hook(model, args) -> None:
     )
 
     def capture_feature_map(module, inputs, output):
+        """Forward hook storing the latest feature map on the model."""
         if isinstance(output, (tuple, list)):
             output = output[0]
         model._captured_feature_map = output
@@ -121,6 +131,10 @@ def zero_risk_factors_for_args(
     device: torch.device,
     dtype: torch.dtype,
 ):
+    """Return zero-filled risk-factor tensors matching the configured layout.
+
+    Returns ``None`` when risk factors are disabled or no dimensions are known.
+    """
     if not bool(getattr(args, "use_risk_factors", False)):
         return None
 
@@ -147,6 +161,7 @@ def zero_risk_factors_for_args(
 
 
 def expand_risk_factors_per_img(risk_factors, num_imgs: int):
+    """Repeat each per-patient risk factor across ``num_imgs`` images."""
     if risk_factors is None:
         return None
 
@@ -160,6 +175,7 @@ def expand_risk_factors_per_img(risk_factors, num_imgs: int):
 
 
 def make_transformer_batch(batch_size: int, device: torch.device) -> dict[str, torch.Tensor]:
+    """Build a transformer-style batch with the fixed view/side sequences."""
     view_seq = torch.tensor(
         [view for _, view, _ in FORMAL_VIEW_SEQUENCE],
         device=device,
@@ -179,6 +195,11 @@ def make_transformer_batch(batch_size: int, device: torch.device) -> dict[str, t
 
 
 def compute_asymmetry_feature(sad, lat, feat_maps, view_mask, exam_mask):
+    """Run the asymmetry detector and tracker and return the fused feature.
+
+    Returns:
+        tuple: ``(r_aa, asymmetry_scores, coords, coord_valid)``.
+    """
     asymmetry_scores, coords, coord_valid = sad(feat_maps, view_mask)
 
     window_size = max(int(sad.latent_h), int(sad.latent_w))

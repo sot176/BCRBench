@@ -3,11 +3,23 @@ from torch import nn
 
 
 class LongitudinalAsymmetryTracker(nn.Module):
+    """Reweight asymmetry scores by how persistently they stay near one location.
+
+    Detections that remain within a distance threshold across consecutive exams
+    receive a persistence bonus.
+    """
+
     def __init__(
         self,
         threshold_ratio: float = 0.4,
         persistent_weight: float = 1.0,
     ) -> None:
+        """
+        Args:
+            threshold_ratio: Fraction of ``window_size`` used as the persistence
+                distance threshold.
+            persistent_weight: Extra weight added to persistent detections.
+        """
         super().__init__()
         self.threshold_ratio = threshold_ratio
         self.persistent_weight = persistent_weight

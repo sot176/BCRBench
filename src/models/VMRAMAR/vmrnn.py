@@ -9,6 +9,8 @@ from functools import partial
  
 
 class VSB(VSSBlock):
+    """VSS block extended with recurrent hidden-state fusion (a VMRNN cell block)."""
+
     def __init__(
         self,
         hidden_dim: int = 0,
@@ -19,6 +21,15 @@ class VSB(VSSBlock):
         d_state: int = 16,
         **kwargs
     ):
+        """
+        Args:
+            hidden_dim: Feature dimension.
+            input_resolution: (H, W) spatial resolution of the tokens.
+            drop_path: Stochastic depth probability.
+            norm_layer: Normalization layer factory.
+            attn_drop_rate: Attention dropout rate.
+            d_state: SSM state dimension.
+        """
         super().__init__(
             hidden_dim=hidden_dim,
             input_resolution=input_resolution,
@@ -32,6 +43,12 @@ class VSB(VSSBlock):
         self.input_resolution = input_resolution
 
     def forward(self, x, hx=None):
+        """Fuse an optional hidden state, run window attention, add the residual.
+
+        Args:
+            x: Token sequence (B, L, C).
+            hx: Optional previous hidden state (B, L, C) to fuse with ``x``.
+        """
 
         H, W = self.input_resolution
         B, L, C = x.shape
@@ -57,6 +74,13 @@ class PatchExpanding(nn.Module):
     r""" Patch Expanding Layer.
     """
     def __init__(self, input_resolution, dim, dim_scale=2, norm_layer=nn.LayerNorm):
+        """
+        Args:
+            input_resolution: (H, W) spatial resolution of the tokens.
+            dim: Input feature dimension.
+            dim_scale: Upsampling scale (only 2 is supported).
+            norm_layer: Normalization layer factory.
+        """
         super(PatchExpanding, self).__init__()
         self.input_resolution = input_resolution
         self.dim = dim
@@ -64,6 +88,7 @@ class PatchExpanding(nn.Module):
         self.norm = norm_layer(dim // dim_scale)
 
     def forward(self, x):
+        """Upsample the token grid by ``dim_scale`` and halve the channel count."""
         H, W = self.input_resolution
         x = self.expand(x)
         B, L, C = x.shape
@@ -78,6 +103,13 @@ class PatchInflated(nn.Module):
     r""" Patch Inflating Layer.
     """
     def __init__(self, in_chans, embed_dim, input_resolution, stride=2, padding=1, output_padding=1):
+        """
+        Args:
+            in_chans: Output image channel count.
+            embed_dim: Input token feature dimension.
+            input_resolution: (H, W) spatial resolution of the tokens.
+            stride/padding/output_padding: Transposed-conv parameters.
+        """
         super(PatchInflated, self).__init__()
         stride = to_2tuple(stride)
         padding = to_2tuple(padding)
@@ -88,6 +120,7 @@ class PatchInflated(nn.Module):
                                        stride=stride, padding=padding, output_padding=output_padding)
 
     def forward(self, x):
+        """Reconstruct an image from tokens via transposed convolution."""
         H, W = self.input_resolution
         B, L, C = x.shape
         assert L == H * W, "Input feature has wrong size."
@@ -98,6 +131,8 @@ class PatchInflated(nn.Module):
 
 
 class VMRNNCell(nn.Module):
+    """One VMRNN cell: a stack of VSB blocks with an (hx, cx) recurrent state."""
+
     def __init__(self, hidden_dim, input_resolution, depth,
                  drop=0., attn_drop=0., drop_path=0., norm_layer=nn.LayerNorm, d_state=16, **kwargs):
         """
@@ -117,6 +152,15 @@ class VMRNNCell(nn.Module):
         )
 
     def forward(self, xt, hidden_states):
+        """Update the recurrent state given the current tokens ``xt``.
+
+        Args:
+            xt: Input tokens (B, L, C).
+            hidden_states: ``(hx, cx)`` from the previous step, or ``None``.
+
+        Returns:
+            tuple: ``(Ht, (Ht, Ct))`` - the new hidden state and full state.
+        """
         if hidden_states is None:
             B, L, C = xt.shape
             hx = torch.zeros(B, L, C).to(xt.device)
@@ -142,6 +186,8 @@ class VMRNNCell(nn.Module):
 
 
 class DownSample(nn.Module):
+    """Downsampling VMRNN path: a stage of VMRNN cells with patch merging."""
+
     def __init__(self, embed_dim, depths_downsample, 
                  drop_rate=0., attn_drop_rate=0., drop_path_rate=0.1, 
                  norm_layer=nn.LayerNorm, d_state=16, flag=1, 
@@ -201,6 +247,12 @@ class DownSample(nn.Module):
 
 
     def forward(self, x, states_down):
+        """Run the down path; return updated states plus the latent tokens.
+
+        Args:
+            x: Pre-embedded tokens (B, L, C).
+            states_down: Optional list of per-stage hidden states.
+        """
         # x is assumed to be already pre-embedded with shape (B, L, C)
         x = self.patch_embed(x)  # Identity in this case.
         hidden_states_down = []
@@ -211,6 +263,8 @@ class DownSample(nn.Module):
         return hidden_states_down, x
 
 class UpSample(nn.Module):
+    """Upsampling VMRNN path: a stage of VMRNN cells with patch expanding."""
+
     def __init__(self, embed_dim, depths_upsample, 
                  drop_rate=0., attn_drop_rate=0., drop_path_rate=0.1, 
                  norm_layer=nn.LayerNorm, d_state=16, flag=0, 
@@ -275,6 +329,7 @@ class UpSample(nn.Module):
 
 
     def forward(self, x, states_up):
+        """Run the up path; return updated states plus the reconstructed output."""
         hidden_states_up = []
         for index, layer in enumerate(self.layers):
             x, hidden_state = layer(x, states_up[index] if states_up is not None else None)
@@ -285,6 +340,8 @@ class UpSample(nn.Module):
 
 
 class VMRNN(nn.Module):
+    """Vertical (down/up) multi-scale recurrent network over Mirai features."""
+
     def __init__(self, embed_dim, depths_downsample, depths_upsample, 
                  feature_resolution: tuple, **kwargs):
         """

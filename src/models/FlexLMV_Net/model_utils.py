@@ -15,6 +15,7 @@ class SpatialAttentionModule(nn.Module):
     """Channel and spatial attention for longitudinal feature maps."""
 
     def __init__(self, channels: int):
+        """Args: channels: Number of feature channels."""
         super().__init__()
 
         hidden_channels = max(channels // 8, 1)
@@ -35,6 +36,7 @@ class SpatialAttentionModule(nn.Module):
         )
 
     def forward(self, feat):
+        """Return ``(spatial_map, refined_features)`` after channel then spatial attention."""
         channel_weights = self.channel_attn(feat)
         refined = feat * channel_weights
 
@@ -59,6 +61,13 @@ class FeatureAwareTemporalAggregator(nn.Module):
         hidden_dim: int = 64,
         dropout: float = 0.4,
     ):
+        """
+        Args:
+            channels: Feature channel count.
+            max_priors: Maximum number of priors to aggregate.
+            hidden_dim: Hidden dimension of the temporal scoring MLP.
+            dropout: Dropout probability.
+        """
         super().__init__()
 
         self.channels = channels
@@ -80,6 +89,7 @@ class FeatureAwareTemporalAggregator(nn.Module):
 
     @staticmethod
     def _gap_tensor(gap, batch_size, device):
+        """Return ``gap`` as a ``(batch_size,)`` float tensor on ``device``."""
         if isinstance(gap, torch.Tensor):
             gap = gap.to(device=device, dtype=torch.float32).reshape(-1)
 
@@ -100,6 +110,11 @@ class FeatureAwareTemporalAggregator(nn.Module):
         )
 
     def _aggregate_one(self, cur_feat, feats, gaps):
+        """Aggregate one feature sequence with temporal+spatial attention.
+
+        Returns:
+            tuple: ``(fused, temporal_weights, spatial_maps)``.
+        """
         if not feats:
             return (
                 torch.zeros_like(cur_feat),
@@ -171,6 +186,18 @@ class FeatureAwareTemporalAggregator(nn.Module):
         absolute_gaps,
         sequential_gaps=None,
     ):
+        """Aggregate the prior and difference feature sequences.
+
+        Args:
+            cur_feat: Current feature map (B, C, H, W).
+            prior_feats: Variable-length list of prior feature maps.
+            diff_feats: Variable-length list of difference feature maps.
+            absolute_gaps: Time gap(s) between priors and the current exam.
+            sequential_gaps: Unused; accepted for API symmetry.
+
+        Returns:
+            tuple: ``(prior, diff, prior_weights, diff_weights)``.
+        """
         prior, prior_weights, prior_maps = self._aggregate_one(
             cur_feat, prior_feats, absolute_gaps
         )
@@ -210,6 +237,17 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
         feature_channels: int = 512,
         dropout: float = 0.4,
     ):
+        """
+        Args:
+            mammo_reg_net: Frozen MammoRegNet for prior alignment.
+            finetune: Fine-tune the Mirai encoder.
+            aggregation_mode: Temporal aggregation mode; only "gated" is supported.
+            num_prior_img: Maximum number of prior examinations.
+            aggregator_hidden_dim: Hidden dimension of the temporal scoring MLP.
+            encoder_path: Path to the pretrained Mirai backbone.
+            feature_channels: Mirai feature channel width.
+            dropout: Dropout probability.
+        """
         super().__init__()
 
         if num_prior_img < 1:
@@ -254,6 +292,7 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
 
     @staticmethod
     def _normalize_image(img, device=None):
+        """Reshape an image to ``(B, 1, H, W)`` and move it to ``device``."""
         if img.ndim == 2:
             img = img[None, None]
         elif img.ndim == 3:
@@ -268,6 +307,7 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
 
     @staticmethod
     def _get_patient_priors(priors, b):
+        """Return the list of prior images/feature maps for batch element ``b``."""
         if priors is None:
             return []
 
@@ -288,11 +328,13 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
 
     @staticmethod
     def _to_gap_tensor(gap, device):
+        """Convert a scalar gap to a 0-dim float tensor on ``device``."""
         if isinstance(gap, torch.Tensor):
             return gap.to(device=device, dtype=torch.float32).reshape(())
         return torch.tensor(float(gap), device=device)
 
     def _get_patient_gaps(self, gaps, b, n_priors, device):
+        """Return a list of ``n_priors`` scalar gaps for batch element ``b``."""
         if n_priors == 0:
             return []
 
@@ -364,10 +406,12 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
         return sequential
 
     def _encode_image(self, img):
+        """Normalize and encode a single image into a Mirai feature map."""
         img = self._normalize_image(img)
         return self.encoder(img.expand(-1, 3, -1, -1))
 
     def _align_prior(self, img_cur, f_cur, img_prior):
+        """Warp a prior image's features onto the current feature grid."""
         img_prior = self._normalize_image(
             img_prior, img_cur.device
         )
@@ -398,6 +442,7 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
     def _encode_difference(
         self, f_previous, f_current, sequential_gap
     ):
+        """Encode the abs difference of two feature maps at the given interval."""
         diff = torch.abs(f_previous - f_current)
 
         batch_size, channels, height, width = diff.shape
@@ -416,6 +461,12 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
         )
 
     def _process_view(self, img_current, img_priors, time_gaps):
+        """Process one view: encode, align/mask priors, and aggregate.
+
+        Returns:
+            Tensor concatenating current, aggregated prior and aggregated
+            difference features along the channel dimension.
+        """
         batch_size = img_current.size(0)
         device = img_current.device
 
@@ -483,6 +534,7 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
         img_pris_mlo,
         time_gap,
     ):
+        """Process CC and MLO views and return their longitudinal features."""
         return {
             "f_cc_long": self._process_view(
                 img_cur_cc, img_pris_cc, time_gap

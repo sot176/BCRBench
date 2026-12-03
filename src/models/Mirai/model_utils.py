@@ -7,6 +7,7 @@ from torch import nn
 
 
 def register_onconet_alias(onconet_module) -> None:
+    """Register the vendored ``onconet`` package under its expected import name."""
     sys.modules.setdefault("onconet", onconet_module)
 
     for key in list(sys.modules.keys()):
@@ -18,6 +19,7 @@ def register_onconet_alias(onconet_module) -> None:
 
 
 def freeze_encoder(encoder: nn.Module) -> None:
+    """Disable gradients on ``encoder`` and switch it to eval mode."""
     for param in encoder.parameters():
         param.requires_grad = False
     encoder.eval()
@@ -30,6 +32,10 @@ def zero_risk_factors_for_args(
     device: torch.device,
     dtype: torch.dtype,
 ):
+    """Return zero-filled risk-factor tensors matching the configured layout.
+
+    Returns ``None`` when risk factors are disabled or no dimensions are known.
+    """
     if not bool(getattr(args, "use_risk_factors", False)):
         return None
 

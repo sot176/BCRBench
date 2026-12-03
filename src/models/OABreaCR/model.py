@@ -12,6 +12,13 @@ class OA_BreaCR(BaseRiskModel):
     Longitudinal breast cancer risk prediction model with optional probabilistic latent embeddings.
     """
     def __init__(self, args):
+        """Build the OA-BreaCR model from the run configuration.
+
+        Args:
+            args: Configuration with ``arch``, ``img_size``,
+                ``num_output_neurons`` and the optional POE/stochastic flags
+                (``use_poe``, ``max_t``, ``use_sto``).
+        """
         super().__init__(args)
 
         # -------------------------
@@ -67,6 +74,15 @@ class OA_BreaCR(BaseRiskModel):
     # Forward
     # -------------------------
     def forward(self, batch):
+        """Run the current/prior pair through the backbone and risk heads.
+
+        Args:
+            batch: Dict with ``current_image``, ``previous_image`` and ``time_gap``.
+
+        Returns:
+            dict: Per-head logits plus ``emb_final``/``log_var_final``,
+            ``flow_field`` and the registration ``loss``.
+        """
         target_x = batch["current_image"]
         prior_x = batch["previous_image"]
         time_gap = batch["time_gap"]
@@ -163,6 +179,7 @@ class OA_BreaCR(BaseRiskModel):
     # -------------------------
     
     def get_risk_heads(self, outputs, batch):
+        """Return the four risk heads with their labels, follow-up and weights."""
         return {
             "final": {
                 "risk": outputs.get("final"),

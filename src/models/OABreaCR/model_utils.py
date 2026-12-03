@@ -19,23 +19,33 @@ def prob_to_score(prob, max_followup= 5):
 class ConvBlock(nn.Module):
     """Conv2d + BatchNorm + ReLU block."""
     def __init__(self, in_channels, out_channels, kernel_size = 3, padding = 1):
+        """
+        Args:
+            in_channels: Input channel count.
+            out_channels: Output channel count.
+            kernel_size: Convolution kernel size.
+            padding: Convolution padding.
+        """
         super().__init__()
         self.conv = nn.Conv2d(in_channels, out_channels, kernel_size=kernel_size, padding=padding, bias=False)
         self.bn = nn.BatchNorm2d(out_channels)
         self.relu = nn.ReLU(inplace=True)
 
     def forward(self, x):
+        """Apply conv -> batch norm -> ReLU."""
         return self.relu(self.bn(self.conv(x)))
 
 
 class Feedforward(nn.Module):
     """Two stacked ConvBlocks."""
     def __init__(self, in_channels, out_channels):
+        """Args: in_channels/out_channels: channel widths of the two conv layers."""
         super().__init__()
         self.block1 = ConvBlock(in_channels, out_channels)
         self.block2 = ConvBlock(out_channels, out_channels)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply the two stacked ConvBlocks."""
         x = self.block1(x)
         x = self.block2(x)
         return x
@@ -50,6 +60,11 @@ class POELatent(nn.Module):
     Adapted from: https://github.com/Li-Wanhua/POEs
     """
     def __init__(self, num_feat = 2048, dropout = 0.1):
+        """
+        Args:
+            num_feat: Feature dimension of the embeddings.
+            dropout: Dropout probability applied to the sampled embedding.
+        """
         super().__init__()
         self.embed = nn.Linear(num_feat, num_feat)
         self.log_var = nn.Linear(num_feat, num_feat)
@@ -90,6 +105,11 @@ class BaselineModel(nn.Module):
     Removes final pooling/classifier layers for feature extraction.
     """
     def __init__(self, arch = 'resnet18', pretrained = True):
+        """
+        Args:
+            arch: torchvision architecture name (e.g. "resnet18").
+            pretrained: Load torchvision-pretrained weights.
+        """
         super().__init__()
         print(f"=> creating model '{arch}'")
         model = models.__dict__[arch](weights=models.get_model_weights(arch).DEFAULT if pretrained else None)
@@ -115,9 +135,11 @@ class BaselineModel(nn.Module):
         self.model = nn.Sequential(*modules)
 
     def forward(self, x):
+        """Return the spatial feature map (no global pooling/classifier)."""
         return self.model(x)
 
     def get_num_feat(self):
+        """Return the backbone's output feature dimension."""
         return self.num_feat
 
 
@@ -130,6 +152,11 @@ class SimpleAttentionPool(nn.Module):
     Adapted from: https://github.com/reginabarzilaygroup/Sybil
     """
     def __init__(self, **kwargs):
+        """
+        Args:
+            **kwargs: Must provide ``num_chan`` (feature channels) and
+                ``num_dim`` (number of spatial positions for the LayerNorm).
+        """
         super(SimpleAttentionPool, self).__init__()
         self.attention_fc = nn.Linear(kwargs['num_chan'], 1)
         self.softmax = nn.Softmax(dim=-1)

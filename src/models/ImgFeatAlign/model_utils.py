@@ -10,7 +10,16 @@ from models.common_parts import ContinuousPosEncoding, CumulativeProbabilityLaye
 # -------------------------
 
 class TemporalAttentionLayer(nn.Module):
+    """Pre-norm transformer encoder layer over the temporal sequence (S, B, C)."""
+
     def __init__(self, dim, num_heads, dropout=0.1, ffn_expansion_factor=4):
+        """
+        Args:
+            dim: Feature dimension.
+            num_heads: Number of attention heads.
+            dropout: Attention dropout probability.
+            ffn_expansion_factor: FFN hidden-dimension multiplier.
+        """
         super().__init__()
 
         self.attn = nn.MultiheadAttention(
@@ -46,7 +55,15 @@ class TemporalAttentionLayer(nn.Module):
 # -------------------------
 
 class RiskModelWithAttention(nn.Module):
+    """Attention fusion over {aligned prior, temporal difference, current} features."""
+
     def __init__(self, args):
+        """
+        Args:
+            args: Configuration with ``feature_dim``, ``pos_encoding_dim``,
+                ``num_heads``, ``dropout``, ``ffn_expansion_factor`` and
+                ``max_followup``.
+        """
         super().__init__()
 
         self.positional_encoding = ContinuousPosEncoding(dim=args.pos_encoding_dim)

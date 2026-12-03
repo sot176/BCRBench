@@ -42,6 +42,7 @@ class FlexLMVNet(BaseRiskModel):
     """
 
     def __init__(self, mammo_reg_net, args):
+        """Build the model from ``args`` (see the class docstring for the fields)."""
         super().__init__(args)
 
         feature_channels = getattr(args, "feature_dim", 512)
@@ -138,6 +139,7 @@ class FlexLMVNet(BaseRiskModel):
         }
 
     def get_risk_heads(self, outputs, batch):
+        """Return the multi/cc/mlo heads with their targets and masks."""
         target = batch["target"]
         mask = batch["y_mask"]
 
@@ -148,4 +150,5 @@ class FlexLMVNet(BaseRiskModel):
         }
 
     def get_primary_risk_head(self, outputs):
+        """Return sigmoid probabilities from the multi-view head."""
         return torch.sigmoid(outputs["risk_multi"])

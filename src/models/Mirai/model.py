@@ -17,6 +17,12 @@ class Mirai(BaseRiskModel):
     """
 
     def __init__(self, args):
+        """Build the Mirai encoder and transformer from ``args``.
+
+        Args:
+            args: Configuration with ``freeze_image_encoder``,
+                ``image_repr_dim`` and ``transformer_snapshot``.
+        """
         super().__init__(args)
 
         # -------------------------
@@ -48,6 +54,7 @@ class Mirai(BaseRiskModel):
     # -------------------------
 
     def _set_encoder_trainable(self, finetune: bool):
+        """Enable/disable gradients and train mode for the image encoder."""
         for p in self.encoder.parameters():
             p.requires_grad = finetune
         self.encoder.train(mode=finetune)
@@ -63,6 +70,15 @@ class Mirai(BaseRiskModel):
     # -------------------------
 
     def forward(self, batch):
+        """Encode the image sequence and run the transformer.
+
+        Args:
+            batch: Dict with ``images`` of shape (B, N, 1, H, W).
+
+        Returns:
+            dict: Risk logits, transformer hidden state, activations, and the
+            image features.
+        """
         x = self._to_3ch(batch["images"])  # (B,N,3,H,W)
         bsz, num_imgs, channels, height, width = x.size()
 
@@ -97,6 +113,7 @@ class Mirai(BaseRiskModel):
     # -------------------------
 
     def get_risk_heads(self, outputs, batch):
+        """Return the single ``logit_output`` head with the batch target/mask."""
         logit = outputs["risk_prediction"]["logit"]
 
         return {
@@ -104,4 +121,5 @@ class Mirai(BaseRiskModel):
         }
 
     def get_primary_risk_head(self, outputs):
+        """Return sigmoid probabilities from the risk logits."""
         return torch.sigmoid(outputs["risk_prediction"]["logit"])

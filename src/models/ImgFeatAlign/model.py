@@ -14,6 +14,11 @@ class ImgFeatAlign(BaseRiskModel):
     """
 
     def __init__(self, mammo_reg_net: nn.Module, args):
+        """
+        Args:
+            mammo_reg_net: Frozen MammoRegNet used to align prior features.
+            args: Configuration with ``finetune_all`` and the risk-model attributes.
+        """
         super().__init__(args)
 
         # -------------------------
@@ -149,6 +154,7 @@ class ImgFeatAlign(BaseRiskModel):
     # -------------------------
 
     def get_risk_heads(self, outputs, batch):
+        """Return the fused/current/prior heads with their targets and masks."""
         risk = outputs["risk_prediction"]
 
         return {
@@ -162,5 +168,6 @@ class ImgFeatAlign(BaseRiskModel):
         }
 
     def get_primary_risk_head(self, outputs):
+        """Return sigmoid probabilities from the fused head."""
         logits = outputs["risk_prediction"]["pred_fused"]
         return torch.sigmoid(logits)

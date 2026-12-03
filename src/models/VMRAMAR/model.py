@@ -23,7 +23,14 @@ register_onconet_alias(_onconet)
 
 
 class VMRAMaR(BaseRiskModel):
+    """VMRA-MaR risk model: Mirai encoder + VMRNN + optional spatial asymmetry."""
+
     def __init__(self, args):
+        """Build the model from ``args``.
+
+        Reads ``vmrnn_params``, ``asymmetry_params``, ``freeze_image_encoder``
+        and ``image_repr_dim``.
+        """
         super().__init__(args)
         self.args = args
 
@@ -167,6 +174,14 @@ class VMRAMaR(BaseRiskModel):
         return x.expand(-1, -1, -1, 3, -1, -1)
     
     def forward(self, batch):
+        """Encode the (B, T, V, C, H, W) sequence through encoder + VMRNN.
+
+        Args:
+            batch: Dict with ``images`` and the view/exam/time masks.
+
+        Returns:
+            dict: Risk logits/probabilities and optional asymmetry diagnostics.
+        """
         images = batch["images"]
         images = self._to_3ch(images)  # (B, T, V, 3, H, W)
         if images.dim() != 6:
@@ -304,6 +319,7 @@ class VMRAMaR(BaseRiskModel):
 
 
     def get_risk_heads(self, outputs, batch):
+        """Return the single ``logit_output`` head with the batch target/mask."""
         return {
             "logit_output": (
                 outputs["logit"],
@@ -313,4 +329,5 @@ class VMRAMaR(BaseRiskModel):
         }
 
     def get_primary_risk_head(self, outputs):
+        """Return the pre-computed risk probabilities."""
         return outputs["probs"]

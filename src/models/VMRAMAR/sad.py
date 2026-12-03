@@ -6,6 +6,8 @@ from .asymmetry_metrics import hybrid_asymmetry
 
 
 class SpatialAsymmetryDetector(nn.Module):
+    """Detect left/right breast asymmetry from paired view feature maps."""
+
     def __init__(
         self,
         latent_h: int = 5,
@@ -15,6 +17,15 @@ class SpatialAsymmetryDetector(nn.Module):
         initial_asym_mean: float = 8_000_000.0,
         initial_asym_std: float = 1_520_381.0,
     ) -> None:
+        """
+        Args:
+            latent_h: Height of the latent asymmetry grid.
+            latent_w: Width of the latent asymmetry grid.
+            flexible: Allow variable latent grid sizes.
+            embedding_channel: Feature channel count for the learnable stretches.
+            initial_asym_mean: Initial mean of the learned asymmetry normalizer.
+            initial_asym_std: Initial std of the learned asymmetry normalizer.
+        """
         super().__init__()
         self.latent_h = latent_h
         self.latent_w = latent_w
@@ -36,6 +47,7 @@ class SpatialAsymmetryDetector(nn.Module):
         )
 
     def _stretch(self, tensor: torch.Tensor, view_name: str) -> torch.Tensor:
+        """Channel-wise stretch of ``tensor`` using the CC or MLO parameters."""
         params = self.cc_stretch_params if view_name == "CC" else self.mlo_stretch_params
         return tensor * params.view(1, -1, 1, 1)
 
