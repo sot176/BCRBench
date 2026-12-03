@@ -163,8 +163,8 @@ def _handle_pairs(truth, pred, start_ix, times_to_compare, censoring_dist):
     correct = tied = np.int64(0)
 
     for i in range(start_ix, next_ix):
-        # shift because predictions are 0-based, times are 1-based
-        idx = int(time) 
+        # Predictions are indexed by the integer follow-up year.
+        idx = int(time)
         rank, tie_count = btree.rank(pred[i][idx])
         correct += rank
         tied += tie_count

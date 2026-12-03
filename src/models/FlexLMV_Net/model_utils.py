@@ -403,8 +403,8 @@ class LongitudinalFeatureProcessorMultiplePriors(nn.Module):
         batch_size, channels, height, width = diff.shape
         sequence = diff.flatten(2).permute(2, 0, 1)
 
-        # Positional encoding operates over spatial positions here,
-        # using the interval as its temporal input.
+        # ContinuousPosEncoding broadcasts the time-gap embedding over every
+        # spatial position, conditioning the difference map on the interval.
         gap = sequential_gap.reshape(1).to(
             device=diff.device, dtype=torch.float32
         )

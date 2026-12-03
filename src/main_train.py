@@ -60,7 +60,9 @@ def load_model_config(model_name: str, logger, base_path="config/models"):
         with open(yaml_path, "r") as f:
             return yaml.safe_load(f) or {}
     except FileNotFoundError:
-        logger.warning(...)
+        logger.warning(
+            "Model config '%s' not found; using CLI/default values.", yaml_path
+        )
         return {}
 
 

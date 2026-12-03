@@ -35,14 +35,14 @@ def loss_factory(args, criterion_POE=None, criterion_MV=None):
                 risk_flat, label_flat, years_flat
             )
 
-            # MV
+            # Mean-variance ordinal loss
             if criterion_MV is not None:
                 loss += criterion_MV(
                     risk_flat, label_flat, years_flat,
                     weights=getattr(args, "time_to_events_weights", None)
                 )
 
-            # POE
+            # Product-of-experts latent loss
             if emb is not None and log_var is not None and criterion_POE is not None:
                 _, _, _, loss_POE = criterion_POE(
                     risk, emb, log_var,

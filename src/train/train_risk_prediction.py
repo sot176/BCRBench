@@ -49,7 +49,8 @@ def train_val(
     if accelerator.is_main_process:
         logger.info(f"Number Training Epochs: {args.num_epochs}")
 
-    # load registration model MammoRegNet for ImgFeatAlign and LMV-Net
+    # load the MammoRegNet checkpoint used by the registration-based models
+    # (ImgFeatAlign, LMV-Net, FlexLMV-Net)
     path_saved_reg_model = (cfg["paths"]["csaw_path_saved_reg_model"]
                             if args.dataset == "CSAW"
                             else cfg["paths"]["embed_path_saved_reg_model"]
