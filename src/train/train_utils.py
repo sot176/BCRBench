@@ -23,10 +23,10 @@ def train_one_epoch(
     loss_fn: Any,
 ) -> Tuple[float, float, Dict[int, float]]:
     """
-    Execute a single training epoch with gradient accumulation and warmup.
+    Execute a single training epoch with linear warmup.
 
     Performs forward pass, computes loss, and updates model parameters. Handles distributed
-    training via Accelerator and updates learning rate using warmup scheduler.
+    training via Accelerator and updates the learning rate using the warmup scheduler.
 
     Args:
         model_risk: PyTorch model for risk prediction.
@@ -223,8 +223,8 @@ def get_param_groups(
         args: Configuration arguments containing model name.
         model: PyTorch model to extract parameter groups from.
         base_lr: Base learning rate for new modules.
-        finetune_lr_scale: Scaling factor for encoder learning rate. For OA-BreaCR, set to 1.0;
-                          for others, defaults to 0.1.
+        finetune_lr_scale: Ignored. The encoder learning-rate scale is selected
+            from the model name: 1.0 for OA-BreaCR, 0.1 for all other models.
 
     Returns:
         List of parameter group dicts, each containing 'params' and 'lr' keys.

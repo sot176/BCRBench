@@ -11,10 +11,10 @@ Walks a directory of raw DICOM files, and for each one:
      filename it had, in the output directory.
 
 Usage:
-    python preprocess_dicom.py
+    python preprocessing.py
 
 Or import and call directly:
-    from preprocess_dicom import preprocess_images
+    from preprocessing import preprocess_images
     preprocess_images("raw_dicoms/", "processed_images/")
 """
 

@@ -68,12 +68,14 @@ def save_model_results_to_file(probs, censor_times, golds, density_categories, c
         golds: Array of event indicators (1 if event occurred, else 0) (N,).
         density_categories: Array of breast density categories (N,), values in {"A", "B", "C", "D"}.
         censoring_dist: Censoring distribution used for IPCW calculation.
+        cancer_categories: Array of cancer-type labels (N,), values in [0, 6].
         out_dir: Directory path to save the output JSON file.
 
     Saves:
         model_results.json containing:
             - "C_index_by_density": Concordance index per density category.
             - "auc_per_year": AUC values for years 1–5.
+            - "auc_by_cancer_type": AUC values per cancer type and year.
             - "predictions": Predicted probabilities (as list).
             - "censor_times": Event/censor times (as list).
             - "golds": Ground truth labels (as list).

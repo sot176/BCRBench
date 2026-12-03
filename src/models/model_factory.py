@@ -39,8 +39,9 @@ def get_model(model_name: str, args=None,
     Args:
         model_name:            Name of the model to build.
         args:                  Runtime arguments.
-        path_saved_reg_model:  Path to MammoRegNet checkpoint (required for
-                               registration-based models).
+        path_saved_reg_model:  Path to MammoRegNet checkpoint. Required by the
+                               registration-based models: ImgFeatAlign,
+                               LMV-Net, and FlexLMV-Net.
     Returns:
         Instantiated BaseRiskModel.
     """

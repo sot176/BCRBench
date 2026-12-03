@@ -137,14 +137,15 @@ class SimpleAttentionPool(nn.Module):
         self.norm = nn.LayerNorm(kwargs['num_dim'])
 
     def forward(self, x):
-        '''
-        args:
-            - x: tensor of shape (B, C, N)
-        returns:
-            - output: dict
-                + output['attention_scores']: tensor (B, C)
-                + output['hidden']: tensor (B, C)
-        '''
+        """
+        Args:
+            x: Feature map of shape (B, C, W, H).
+
+        Returns:
+            dict with:
+                - "attention_map": Spatial attention weights (B, 1, W, H)
+                - "hidden": Attention-pooled features (B, C)
+        """
         output = {}
         B, C, W, H = x.shape
 

@@ -199,7 +199,7 @@ class OA_BreaCR(BaseRiskModel):
         }
 
     def get_primary_risk_head(self, outputs, max_followup = 5):
-        """Return softmax-normalized cumulative risk score."""
+        """Return per-year cumulative risk scores from the softmax over the output classes."""
         risk = outputs["final"]
         if risk.dim() == 3:  # stochastic dimension
             risk = risk.mean(dim=0)

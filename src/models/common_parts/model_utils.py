@@ -27,7 +27,7 @@ class SpatialTransformerBlock(nn.Module):
         """
         Args:
             x:     [B, C, H, W]
-            flow:  [B, 2, H, W] (dx, dy in pixel space)
+            flow:  [B, 2, H, W] (dy, dx in pixel space; channel 0 is vertical)
 
         Returns:
             Warped tensor: [B, C, H, W]
@@ -37,10 +37,11 @@ class SpatialTransformerBlock(nn.Module):
 
         base_grid = self._create_base_grid(B, H, W, device)
 
-        # Normalize flow to [-1, 1]
+        # Normalize flow to [-1, 1] and reorder it to the grid's (x, y) layout:
+        # channel 0 holds dy, channel 1 holds dx.
         flow_norm = torch.zeros_like(flow)
-        flow_norm[:, 0] = flow[:, 0] * 2 / (W - 1)  # dx
-        flow_norm[:, 1] = flow[:, 1] * 2 / (H - 1)  # dy
+        flow_norm[:, 0] = flow[:, 1] * 2 / (W - 1)  # dx
+        flow_norm[:, 1] = flow[:, 0] * 2 / (H - 1)  # dy
 
         flow_norm = flow_norm.permute(0, 2, 3, 1)  # [B, H, W, 2]
 
@@ -259,7 +260,7 @@ class CrossAttentionBlock(nn.Module):
         Initialize cross-attention block.
 
         Args:
-            in_channels: Input channel dimension
+            in_channels: Input channel dimension (unused, kept for compatibility)
             reduced_channels: Attention feature dimension
             heads: Number of attention heads
             dropout: Dropout probability

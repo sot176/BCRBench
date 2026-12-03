@@ -45,15 +45,17 @@ def bootstrap_c_index(
 
     Args:
         event_times: Array of event/censoring times (N,)
-        predictions: Array of predicted risk scores (N,)
+        predictions: Time-dependent predicted risk scores (N, T), where T is
+            the number of follow-up years.
         event_observed: Binary array indicating event occurrence (N,)
         censoring_dist: Censoring distribution for IPCW calculation
-        n_bootstrap: Number of bootstrap samples (default=1000)
+        n_bootstrap: Number of bootstrap samples (default=2000)
         alpha: Significance level for confidence intervals (default=0.05)
 
     Returns:
         mean_c_index: Mean concordance index over bootstrap samples
         ci: Tuple of lower and upper confidence interval bounds
+        c_index_scores: Array of concordance indices from every bootstrap sample
     """
     c_index_scores = []
     cases = np.where(event_observed == 1)[0]
@@ -89,7 +91,7 @@ def bootstrap_confidence_interval(data, num_samples=2000, confidence_level=0.95)
 
     Args:
         data: List or numpy array of metric values.
-        num_samples: Number of bootstrap samples to draw (default: 1000).
+        num_samples: Number of bootstrap samples to draw (default: 2000).
         confidence_level: Confidence level for the interval (default: 0.95).
 
     Returns:
@@ -106,21 +108,22 @@ def bootstrap_confidence_interval(data, num_samples=2000, confidence_level=0.95)
     upper_bound = np.percentile(bootstrapped_means, 100 * (1 - alpha / 2))
     return lower_bound, upper_bound
 
-def bootstrap_auc(event_times, predictions, event_observed, n_bootstrap=2000, alpha=0.05, max_attempts=50):
+def bootstrap_auc(event_times, predictions, event_observed, n_bootstrap=2000, alpha=0.05):
     """
     Compute bootstrap confidence intervals for AUC at 5 yearly follow-ups.
-    Ensures each year has at least one positive and one negative sample.
 
     Args:
         event_times: Array of event/censoring times (N,).
         predictions: Array of predicted risk probabilities (N, 5).
         event_observed: Binary array indicating event occurrence (N,).
-        n_bootstrap: Number of bootstrap samples.
-        alpha: Significance level for confidence intervals.
-        max_attempts: Max resampling attempts if a sample fails.
+        n_bootstrap: Number of bootstrap samples (default=2000).
+        alpha: Significance level for confidence intervals (default=0.05).
 
     Returns:
-        auc_summary: Dict mapping "Year 1" to "Year 5" to tuples (mean_auc, (lower_CI, upper_CI)).
+        auc_summary: Dict mapping "Year 1" to "Year 5" to tuples
+            (mean_auc, (lower_CI, upper_CI)).
+        auc_results: Dict mapping "Year 1" to "Year 5" to the list of
+            per-bootstrap AUC values.
     """
     N = len(event_times)
     auc_results = {f"Year {i+1}": [] for i in range(5)}
@@ -462,7 +465,7 @@ def bootstrap_c_index_by_density(
         event_observed: Binary array indicating event occurrence (N,)
         density_categories: Array of categorical density labels (N,), values in ["A", "B", "C", "D"]
         censoring_dist: Censoring distribution for IPCW calculation
-        n_bootstrap: Number of bootstrap samples (default=1000)
+        n_bootstrap: Number of bootstrap samples (default=2000)
         alpha: Significance level for confidence intervals (default=0.05)
         save_json_path: Optional path to save bootstrap results JSON file (default=None)
 

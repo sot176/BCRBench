@@ -157,11 +157,12 @@ def set_reproducibility_seeds(seed: Optional[int]) -> None:
     """
     Set random seeds for reproducible training across all libraries.
 
-    Sets seeds for Python's random, NumPy, and PyTorch (CPU and CUDA),
-    and configures cuDNN for deterministic behavior.
+    Sets seeds for Python's random and PyTorch (CPU and CUDA), and configures
+    cuDNN for deterministic behavior. The cuDNN settings are applied even when
+    `seed` is None.
 
     Args:
-        seed: Seed value. If None, skips seed setting.
+        seed: Seed value. If None, only the cuDNN settings are applied.
     """
     if seed is not None:
         random.seed(seed)
