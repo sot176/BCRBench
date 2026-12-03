@@ -1,7 +1,10 @@
 import time
 import math
 import copy
+import importlib.util
+import types
 from functools import partial
+from pathlib import Path
 from typing import Optional, Callable
 
 import torch
@@ -13,19 +16,91 @@ from timm.models.layers import DropPath, trunc_normal_
 from fvcore.nn import FlopCountAnalysis, flop_count_str, flop_count, parameter_count
 DropPath.__repr__ = lambda self: f"timm.DropPath({self.drop_prob})"
 
-try:
-    from mamba_ssm.ops.selective_scan_interface import selective_scan_ref as selective_scan_fn
-    print("[OK] Using GPU selective_scan from mamba_ssm")
-except ImportError:
-    try:
-        from selective_scan import selective_scan_ref as selective_scan_fn
-        print("[INFO] Using selective_scan from selective_scan package")
-    except ImportError:
-        print("[WARN] selective_scan not found. Using dummy fallback (no Mamba dynamics).")
+_SELECTIVE_SCAN_FN = None
+_SELECTIVE_SCAN_BACKEND = None
+_SELECTIVE_SCAN_ERRORS: dict[str, Exception] = {}
 
-        def selective_scan_fn(x, *args, **kwargs):
-            # Fallback: just return input unchanged
-            return x
+
+def _load_mamba_selective_scan_fn():
+    """Load the selective-scan interface without executing mamba_ssm.__init__.
+
+    Newer mamba_ssm releases import optional Hugging Face / LM modules from the
+    package root, which are irrelevant for VMRNN's selective-scan backend. We
+    only need ops/selective_scan_interface.py, so we register a lightweight
+    package stub and load that module directly from disk.
+    """
+
+    package_name = "mamba_ssm"
+    package_spec = importlib.util.find_spec(package_name)
+    if package_spec is None or not package_spec.submodule_search_locations:
+        raise ModuleNotFoundError(f"Package {package_name!r} is not installed.")
+
+    package_dir = Path(next(iter(package_spec.submodule_search_locations)))
+    module_name = "mamba_ssm.ops.selective_scan_interface"
+    module_path = package_dir / "ops" / "selective_scan_interface.py"
+    if not module_path.exists():
+        raise ModuleNotFoundError(f"Expected selective-scan interface at {module_path}.")
+
+    import sys
+
+    package_module = types.ModuleType(package_name)
+    package_module.__path__ = [str(package_dir)]
+    package_module.__package__ = package_name
+    package_module.__file__ = str(package_dir / "__init__.py")
+    package_module.__spec__ = importlib.util.spec_from_file_location(
+        package_name,
+        package_dir / "__init__.py",
+        submodule_search_locations=[str(package_dir)],
+    )
+    sys.modules[package_name] = package_module
+    if module_name in sys.modules:
+        del sys.modules[module_name]
+
+    module_spec = importlib.util.spec_from_file_location(module_name, module_path)
+    if module_spec is None or module_spec.loader is None:
+        raise ImportError(f"Unable to create a module spec for {module_path}.")
+    module = importlib.util.module_from_spec(module_spec)
+    sys.modules[module_name] = module
+    module_spec.loader.exec_module(module)
+    return module.selective_scan_fn
+
+
+try:
+    _mamba_selective_scan_fn = _load_mamba_selective_scan_fn()
+except Exception as exc:  # pragma: no cover - environment dependent
+    _SELECTIVE_SCAN_ERRORS["mamba_ssm"] = exc
+else:  # pragma: no branch
+    _SELECTIVE_SCAN_FN = _mamba_selective_scan_fn
+    _SELECTIVE_SCAN_BACKEND = "mamba_ssm"
+
+if _SELECTIVE_SCAN_FN is None:
+    try:
+        from selective_scan import selective_scan_fn as _selective_scan_fn_v1
+    except Exception as exc:  # pragma: no cover - environment dependent
+        _SELECTIVE_SCAN_ERRORS["selective_scan"] = exc
+    else:  # pragma: no branch
+        _SELECTIVE_SCAN_FN = _selective_scan_fn_v1
+        _SELECTIVE_SCAN_BACKEND = "selective_scan"
+
+
+def is_vmamba_kernel_available() -> bool:
+    return _SELECTIVE_SCAN_FN is not None
+
+
+def vmamba_kernel_backend_name() -> Optional[str]:
+    return _SELECTIVE_SCAN_BACKEND
+
+
+def vmamba_unavailable_reason() -> str:
+    if is_vmamba_kernel_available():
+        return f"VMamba kernel is available through {_SELECTIVE_SCAN_BACKEND}."
+    if not _SELECTIVE_SCAN_ERRORS:
+        return "No selective scan backend could be imported."
+
+    parts = []
+    for name, error in _SELECTIVE_SCAN_ERRORS.items():
+        parts.append(f"{name}: {type(error).__name__}: {error}")
+    return " ; ".join(parts)
 
 
 def flops_selective_scan_ref(B=1, L=256, D=768, N=16, with_D=True, with_Z=False, with_Group=True, with_complex=False):
@@ -297,9 +372,15 @@ class SS2D(nn.Module):
         self.A_logs = self.A_log_init(self.d_state, self.d_inner, copies=4, merge=True) # (K=4, D, N)
         self.Ds = self.D_init(self.d_inner, copies=4, merge=True) # (K=4, D, N)
 
-        self.forward_core = self.forward_corev0
+        # Select the scan variant that matches the resolved backend: mamba_ssm
+        # exposes keyword arguments (z / return_last_state) that the
+        # selective_scan package does not.
+        self.forward_core = (
+            self.forward_corev0
+            if _SELECTIVE_SCAN_BACKEND == "mamba_ssm"
+            else self.forward_corev1
+        )
         # self.forward_core = self.forward_corev0_seq
-        # self.forward_core = self.forward_corev1
 
         self.out_norm = nn.LayerNorm(self.d_inner)
         self.out_proj = nn.Linear(self.d_inner, self.d_model, bias=bias, **factory_kwargs)
@@ -361,9 +442,37 @@ class SS2D(nn.Module):
         D._no_weight_decay = True
         return D
 
-    def forward_corev0(self, x: torch.Tensor):
-        self.selective_scan = selective_scan_fn
+    def _scan_tensor(self, xs, dts, As, Bs, Cs, Ds, dt_projs_bias):
+        if _SELECTIVE_SCAN_FN is None:
+            raise RuntimeError(
+                f"VMamba kernel requested but unavailable: {vmamba_unavailable_reason()}"
+            )
 
+        if _SELECTIVE_SCAN_BACKEND == "mamba_ssm":
+            return _SELECTIVE_SCAN_FN(
+                xs,
+                dts,
+                As,
+                Bs,
+                Cs,
+                Ds,
+                z=None,
+                delta_bias=dt_projs_bias,
+                delta_softplus=True,
+                return_last_state=False,
+            )
+        return _SELECTIVE_SCAN_FN(
+            xs,
+            dts,
+            As,
+            Bs,
+            Cs,
+            Ds,
+            delta_bias=dt_projs_bias,
+            delta_softplus=True,
+        )
+
+    def forward_corev0(self, x: torch.Tensor):
         B, C, H, W = x.shape
         L = H * W
         K = 4
@@ -385,12 +494,8 @@ class SS2D(nn.Module):
         As = -torch.exp(self.A_logs.float()).view(-1, self.d_state)  # (k * d, d_state)
         dt_projs_bias = self.dt_projs_bias.float().view(-1) # (k * d)
 
-        out_y = self.selective_scan(
-            xs, dts, 
-            As, Bs, Cs, Ds, z=None,
-            delta_bias=dt_projs_bias,
-            delta_softplus=True,
-            return_last_state=False,
+        out_y = self._scan_tensor(
+            xs, dts, As, Bs, Cs, Ds, dt_projs_bias
         ).view(B, K, -1, L)
         assert out_y.dtype == torch.float
 
@@ -404,8 +509,6 @@ class SS2D(nn.Module):
         return y
     
     def forward_corev0_seq(self, x: torch.Tensor):
-        self.selective_scan = selective_scan_fn
-
         B, C, H, W = x.shape
         L = H * W
         K = 4
@@ -429,11 +532,10 @@ class SS2D(nn.Module):
 
         out_y = []
         for i in range(4):
-            yi = self.selective_scan(
-                xs[:, i], dts[:, i], 
+            yi = self._scan_tensor(
+                xs[:, i], dts[:, i],
                 As[i], Bs[:, i], Cs[:, i], Ds[i],
-                delta_bias=dt_projs_bias[i],
-                delta_softplus=True,
+                dt_projs_bias[i],
             ).view(B, -1, L)
             out_y.append(yi)
         out_y = torch.stack(out_y, dim=1)
@@ -449,8 +551,6 @@ class SS2D(nn.Module):
         return y
 
     def forward_corev1(self, x: torch.Tensor):
-        self.selective_scan = selective_scan_fn_v1
-
         B, C, H, W = x.shape
         L = H * W
         K = 4
@@ -475,13 +575,9 @@ class SS2D(nn.Module):
 
         # print(self.Ds.dtype, self.A_logs.dtype, self.dt_projs_bias.dtype, flush=True) # fp16, fp16, fp16
 
-        out_y = self.selective_scan(
-            xs, dts, 
-            As, Bs, Cs, Ds,
-            delta_bias=dt_projs_bias,
-            delta_softplus=True,
+        out_y = self._scan_tensor(
+            xs, dts, As, Bs, Cs, Ds, dt_projs_bias
         ).view(B, K, -1, L)
-        assert out_y.dtype == torch.float16
 
         inv_y = torch.flip(out_y[:, 2:4], dims=[-1]).view(B, 2, -1, L)
         wh_y = torch.transpose(out_y[:, 1].view(B, -1, W, H), dim0=2, dim1=3).contiguous().view(B, -1, L)
@@ -493,6 +589,11 @@ class SS2D(nn.Module):
         return y
 
     def forward(self, x: torch.Tensor, **kwargs):
+        if not is_vmamba_kernel_available():
+            raise RuntimeError(
+                f"VMamba kernel requested but unavailable: {vmamba_unavailable_reason()}"
+            )
+
         B, H, W, C = x.shape
 
         xz = self.in_proj(x)
