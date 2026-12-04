@@ -218,6 +218,7 @@ class BreastCancerRiskDatasetEMBEDMirai(Dataset):
         return image_data
 
     def _build_samples(self):
+        """Collect every exam that has all four required views."""
         samples = []
         required_views = {"L_CC", "R_CC", "L_MLO", "R_MLO"}
 
@@ -230,6 +231,7 @@ class BreastCancerRiskDatasetEMBEDMirai(Dataset):
         return samples
 
     def _lookup_row(self, record: ImageRecord):
+        """Return the metadata row for a single image record."""
         key = (
             record.patient_id, record.laterality,
             record.view, record.study_date,
@@ -242,6 +244,7 @@ class BreastCancerRiskDatasetEMBEDMirai(Dataset):
             ) from exc
 
     def _lookup_exam_row(self, patient_id: str, study_date: pd.Timestamp):
+        """Return the exam-level metadata row for a patient and study date."""
         key = (str(patient_id), study_date)
         try:
             return self.exam_row_lookup[key]

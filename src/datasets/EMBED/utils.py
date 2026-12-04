@@ -10,16 +10,19 @@ from typing import Union
 
 
 def load_tabular_data(csv_file: Union[str, Path]) -> pd.DataFrame:
+    """Read the EMBED metadata CSV and parse study_date_anon as a datetime."""
     data = pd.read_csv(csv_file, low_memory=False)
     data["study_date_anon"] = pd.to_datetime(data["study_date_anon"], format="%Y-%m-%d")
     return data
 
 def pad_to_length(arr, pad_token, max_length):
+    """Right-pad values to max_length with pad_token."""
     arr = arr[-max_length:]
     return  np.array( [pad_token]* (max_length - len(arr)) + arr)
 
 
 def build_row_lookup(data: pd.DataFrame):
+    """Map (patient_id, laterality, view, study_date) to its metadata row."""
     lookup = {}
     for _, row in data.iterrows():
         key = (
@@ -77,6 +80,7 @@ def build_exam_row_lookup(data: pd.DataFrame):
 
 
 def load_image_tensor(path: Path) -> torch.Tensor:
+    """Load a PNG image as a normalised [1, H, W] float tensor."""
     with Image.open(path) as img:
         arr = np.array(img)
 
@@ -91,16 +95,19 @@ def map_density(value) -> torch.Tensor:
 
 
 def map_cancer_type(value) -> torch.Tensor:
+    """Map a cancer-type value to an integer id (-1 if invalid)."""
     value = -1 if pd.isna(value) else int(value)
     return torch.tensor(value if value in set(range(7)) else -1, dtype=torch.long)
 
 
 def map_race(value, race_to_id) -> torch.Tensor:
+    """Map a race description to its integer id via race_to_id."""
     race = value.strip() if isinstance(value, str) and value.strip() else "Unknown"
     return torch.tensor(race_to_id.get(race, race_to_id["Unknown"]), dtype=torch.long)
 
 
 def clean_time_to_cancer(value) -> int:
+    """Coerce time-to-cancer years to an int (0 and missing become 1 and 6)."""
     if pd.isna(value):
         return 6
     value = int(value)
@@ -108,6 +115,7 @@ def clean_time_to_cancer(value) -> int:
 
 
 def clean_followup_years(value) -> int:
+    """Coerce follow-up years to an int (missing and 0 become 1)."""
     if pd.isna(value):
         return 1
     value = int(value)
@@ -115,6 +123,7 @@ def clean_followup_years(value) -> int:
 
 
 def build_survival_target(n_years: int, time_to_cancer: int, followup: int):
+    """Build the cumulative event target, validity mask, event time and observed flag."""
     target = np.zeros(n_years, dtype=np.int8)
 
     event_time = time_to_cancer - 1
@@ -132,4 +141,5 @@ def build_survival_target(n_years: int, time_to_cancer: int, followup: int):
 
 
 def scale_to_uint16_range(image: np.ndarray) -> np.ndarray:
+    """Scale a raw image array to the [0, 1] range used by the HDF5 store."""
     return image.astype(np.float32) / 65535.0

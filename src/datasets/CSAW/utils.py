@@ -12,15 +12,18 @@ from pathlib import Path
 from typing import Union
 
 def pad_to_length(values, pad_token: int, max_length: int) -> np.ndarray:
+    """Right-pad values to max_length with pad_token."""
     values = list(values)[-max_length:]
     return np.array([pad_token] * (max_length - len(values)) + values)
 
 def normalize_uint16(img: np.ndarray) -> np.ndarray:
+    """Normalise a uint16 image array to the [0, 1] range."""
     img = img.astype(np.float32)
     return img / 65535.0
 
 
 def load_image_tensor(path: Union[str, Path]) -> torch.Tensor:
+    """Load a PNG image as a normalised [1, H, W] float tensor."""
     with Image.open(path) as img:
         img = np.array(img).astype(np.float32)
 
@@ -31,6 +34,7 @@ def load_image_tensor(path: Union[str, Path]) -> torch.Tensor:
 
 
 def clean_time_to_cancer(value) -> int:
+    """Coerce time-to-cancer years to an int (0 and missing become 1 and 6)."""
     if pd.isna(value):
         return 6
     value = int(value)
@@ -38,6 +42,7 @@ def clean_time_to_cancer(value) -> int:
 
 
 def clean_followup_years(value) -> int:
+    """Coerce follow-up years to an int (missing and 0 become 1)."""
     if pd.isna(value):
         return 1
     value = int(value)
@@ -45,6 +50,7 @@ def clean_followup_years(value) -> int:
 
 
 def build_survival_target(n_years: int, time_to_cancer: int, followup: int):
+    """Build the cumulative event target, validity mask, event time and observed flag."""
     target = np.zeros(n_years, dtype=np.int8)
 
     event_time = time_to_cancer - 1
@@ -68,14 +74,17 @@ def map_density(x):
 
 
 def map_cancer_type(x):
+    """Map a cancer-type value to an integer id (-1 if unknown)."""
     return torch.tensor({1: 1, 2: 2, 3: 3}.get(x, -1))
 
 
 def load_tabular_data(csv_file):
+    """Read the CSAW metadata CSV into a DataFrame."""
     return pd.read_csv(csv_file, low_memory=False)
 
 
 def build_row_lookup(df):
+    """Map (patient_id, laterality, view, year) to its metadata row."""
     lookup = {}
 
     for _, row in df.iterrows():

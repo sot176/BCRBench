@@ -104,6 +104,7 @@ class BreastCancerRiskDatasetCSAWFlexLMVNet(Dataset):
     # ------------------------------------------------------------------
 
     def _get_h5(self) -> h5py.File:
+        """Return a per-process read-only HDF5 handle (reopened in each worker)."""
         pid = os.getpid()
 
         if self._h5 is None or self._h5_pid != pid:
@@ -241,6 +242,7 @@ class BreastCancerRiskDatasetCSAWFlexLMVNet(Dataset):
     # ------------------------------------------------------------------
 
     def _build_longitudinal_samples(self) -> list[CSAWLongitudinalSample]:
+        """Build the current exam and its recent prior exams per patient and laterality."""
         samples = []
 
         for patient_id, exams_by_year in self.image_data.items():
@@ -340,6 +342,7 @@ class BreastCancerRiskDatasetCSAWFlexLMVNet(Dataset):
     # ------------------------------------------------------------------
 
     def _lookup_row(self, record: CSAWImageRecord) -> dict:
+        """Return the metadata row for a single image record."""
         row = self.row_lookup.get(record.filename)
         if row is None:
             raise KeyError(f"No CSV row matched image {record.filename}")

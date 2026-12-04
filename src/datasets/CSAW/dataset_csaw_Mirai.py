@@ -144,6 +144,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         }
 
     def _build_row_lookup(self) -> dict[str, dict]:
+        """Map each image file name (and its stem) to its metadata row."""
         lookup = {}
         for row in self.data.to_dict(orient="records"):
             name = str(row["file_name"])
@@ -152,6 +153,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         return lookup
 
     def _load_image_data(self) -> dict[str, dict[int, dict[str, CSAWImageRecord]]]:
+        """Index the HDF5 keys by patient, exam year, laterality and view."""
         image_data = defaultdict(lambda: defaultdict(dict))
 
         with h5py.File(self.h5_path, "r") as h5:
@@ -179,6 +181,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         return image_data
 
     def _build_samples(self) -> list[CSAWExamSample]:
+        """Collect every exam that has all four required views (L/R CC and MLO)."""
         required_views = {"L_CC", "R_CC", "L_MLO", "R_MLO"}
         samples = []
 
@@ -197,6 +200,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         return samples
 
     def _load_image(self, key: str) -> torch.Tensor:
+        """Load one grayscale image from HDF5 as a normalised [1, H, W] tensor."""
         h5 = self._get_h5()
         if key not in h5:
             raise KeyError(f"HDF5 key '{key}' not found in {self.h5_path}")
@@ -209,6 +213,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         return torch.from_numpy(image).unsqueeze(0)
 
     def _get_h5(self):
+        """Return a per-process read-only HDF5 handle (reopened in each worker)."""
         pid = os.getpid()
         if self._h5 is None or self._h5_pid != pid:
             if self._h5 is not None:
@@ -221,6 +226,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         return self._h5
 
     def _lookup_row(self, record: CSAWImageRecord) -> dict:
+        """Return the metadata row for a single image record."""
         row = self.row_lookup.get(record.filename)
         if row is None:
             row = self.row_lookup.get(f"{record.filename}.png")
@@ -229,6 +235,7 @@ class BreastCancerRiskDatasetCSAWMirai(Dataset):
         return row
 
     def _lookup_exam_row(self, patient_id: str, exam_year: int) -> dict:
+        """Return the exam-level metadata row for a (patient_id, exam_year) pair."""
         key = (str(patient_id), int(exam_year))
         try:
             return self.exam_row_lookup[key]

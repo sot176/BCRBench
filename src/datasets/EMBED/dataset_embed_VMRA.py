@@ -210,6 +210,7 @@ class BreastCancerRiskDatasetEMBEDVMRA(Dataset):
         return data
 
     def _build_longitudinal_samples(self):
+        """Build consecutive prior/current exam pairs that contain all four views."""
         samples, required = [], {"L_CC", "R_CC", "L_MLO", "R_MLO"}
 
         for pid, date_dict in self.image_data.items():
@@ -224,6 +225,7 @@ class BreastCancerRiskDatasetEMBEDVMRA(Dataset):
         return samples
 
     def _lookup_row(self, record: ImageRecord):
+        """Return the metadata row for a single image record."""
         key = (record.patient_id, record.laterality, record.view, record.study_date)
         try:
             return self.row_lookup[key]
@@ -231,6 +233,7 @@ class BreastCancerRiskDatasetEMBEDVMRA(Dataset):
             raise KeyError(f"No CSV row matched image '{record.filename}' using key {key}") from exc
 
     def _lookup_exam_row(self, patient_id: str, study_date: pd.Timestamp):
+        """Return the exam-level metadata row for a patient and study date."""
         key = (str(patient_id), study_date)
         try:
             return self.exam_row_lookup[key]

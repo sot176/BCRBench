@@ -152,9 +152,11 @@ class BreastCancerRiskDatasetCSAWCCImgFeatAlign(Dataset):
             pass
 
     def _build_row_lookup(self) -> dict[str, dict]:
+        """Build the file_name -> metadata-row lookup from the CSV."""
         return self.data.set_index("file_name").to_dict(orient="index")
 
     def _load_image_data(self) -> dict[tuple[str, str, str], list[CSAWImageRecord]]:
+        """Index image records by (patient_id, laterality, view) from the HDF5 keys."""
         image_data = defaultdict(list)
 
         with h5py.File(self.h5_path, "r") as h5:
@@ -187,6 +189,7 @@ class BreastCancerRiskDatasetCSAWCCImgFeatAlign(Dataset):
         return image_data
 
     def _build_image_pairs(self) -> list[tuple[CSAWImageRecord, CSAWImageRecord]]:
+        """Pair consecutive exams of the same patient/laterality/view by year."""
         pairs = []
         for records in self.image_data.values():
             records = sorted(records, key=lambda record: (record.exam_year, record.filename))
@@ -196,6 +199,7 @@ class BreastCancerRiskDatasetCSAWCCImgFeatAlign(Dataset):
         return pairs
 
     def _lookup_row(self, record: CSAWImageRecord) -> dict:
+        """Return the metadata row for a single image record."""
         row = self.row_lookup.get(record.filename)
         if row is None:
             row = self.row_lookup.get(f"{record.filename}.png")

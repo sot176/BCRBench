@@ -198,6 +198,7 @@ class BreastCancerRiskDatasetCSAWCCLMVNet(Dataset):
             pass
 
     def _build_row_lookup(self) -> dict[str, dict]:
+        """Build the file_name -> metadata-row lookup from the CSV."""
         return self.data.set_index("file_name").to_dict(orient="index")
 
     def _load_image_data(self):
@@ -231,6 +232,7 @@ class BreastCancerRiskDatasetCSAWCCLMVNet(Dataset):
         return image_data
 
     def _build_longitudinal_samples(self) -> list[CSAWLongitudinalSample]:
+        """Build consecutive prior/current exam pairs that have CC and MLO views."""
         samples = []
         for patient_id, exams_by_year in self.image_data.items():
             years = sorted(exams_by_year)
@@ -251,6 +253,7 @@ class BreastCancerRiskDatasetCSAWCCLMVNet(Dataset):
         return samples
 
     def _lookup_row(self, record: CSAWImageRecord) -> dict:
+        """Return the metadata row for a single image record."""
         row = self.row_lookup.get(record.filename)
         if row is None:
             row = self.row_lookup.get(f"{record.filename}.png")

@@ -192,6 +192,7 @@ class BreastCancerRiskDatasetEMBEDImgFeatAlign(Dataset):
         return pairs
 
     def _lookup_row(self, record: ImageRecord) -> pd.Series:
+        """Return the metadata row for a single image record."""
         key = (record.patient_id, record.laterality, record.view, record.study_date)
         try:
             return self.row_lookup[key]

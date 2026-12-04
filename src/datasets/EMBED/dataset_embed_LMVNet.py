@@ -71,8 +71,11 @@ IMAGE_FILENAME_RE = re.compile(
 
 
 def _new_view_dict():
-    # Module-level factory so the nested defaultdict stays picklable
-    # (required by DataLoader workers using the spawn start method).
+    """Return a nested ``defaultdict`` used to index images by patient, date and view.
+
+    Module-level factory so the nested defaultdict stays picklable (required by
+    DataLoader workers using the spawn start method).
+    """
     return defaultdict(dict)
 
 
@@ -284,6 +287,7 @@ class BreastCancerRiskDatasetEMBEDLMVNet(Dataset):
             pass
 
     def _load_image_data(self):
+        """Index the HDF5 image keys by patient, study date and view."""
         image_data = defaultdict(_new_view_dict)
 
         with h5py.File(self.h5_path, "r") as h5:
@@ -317,6 +321,7 @@ class BreastCancerRiskDatasetEMBEDLMVNet(Dataset):
 
     def _build_longitudinal_samples(self):
 
+        """Build consecutive prior/current exam pairs per patient and laterality."""
         samples = []
 
         for patient_id, date_dict in self.image_data.items():
@@ -361,6 +366,7 @@ class BreastCancerRiskDatasetEMBEDLMVNet(Dataset):
         return samples
 
     def _lookup_row(self, record: ImageRecord):
+        """Return the metadata row for a single image record."""
         key = (
             record.patient_id,
             record.laterality,
