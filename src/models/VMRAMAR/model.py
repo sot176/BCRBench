@@ -1,3 +1,5 @@
+"""VMRA-MaR risk model built on spatial asymmetry detection between views and sides."""
+
 import json
 from types import SimpleNamespace
 

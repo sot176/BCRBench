@@ -1,3 +1,5 @@
+"""ImgFeatAlign risk model: aligns prior features to the current exam with a deformation field."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

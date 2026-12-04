@@ -1,3 +1,5 @@
+"""General metrics and helper functions (AUC, C-index, bootstrap, and density/race/cancer-type breakdowns)."""
+
 import os
 import warnings
 import json

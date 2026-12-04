@@ -1,3 +1,5 @@
+"""Small evaluation helpers for loading a model and gathering tensors across processes."""
+
 from models.model_factory import get_model
 from config.config import cfg
 import torch

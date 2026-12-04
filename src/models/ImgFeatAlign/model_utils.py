@@ -1,3 +1,5 @@
+"""Attention-based feature-fusion module used by ImgFeatAlign."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

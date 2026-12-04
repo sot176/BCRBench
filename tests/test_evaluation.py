@@ -1,3 +1,5 @@
+"""Tests for the evaluation metrics and helpers."""
+
 import json
 
 import numpy as np
@@ -47,6 +49,7 @@ def make_grouped_binary_dataset(n_per_group=10):
 
 @pytest.mark.evaluation
 class TestUtilityFunctions:
+    """Tests for the generic evaluation utility helpers."""
     def test_map_density_valid_and_invalid(self):
         assert map_density(1) == "A"
         assert map_density(2) == "B"
@@ -68,6 +71,7 @@ class TestUtilityFunctions:
 
 @pytest.mark.evaluation
 class TestAUCFunctions:
+    """Tests for AUC computation and bootstrapping."""
     def test_compute_auc_x_year_auc_perfect_separation(self):
         event_times, predictions, event_observed = make_auc_dataset()
 
@@ -121,6 +125,7 @@ class TestAUCFunctions:
 
 @pytest.mark.evaluation
 class TestCancerMetrics:
+    """Tests for cancer-type metric breakdowns."""
     def test_auc_by_cancer_type_returns_nested_year_dicts(self):
         n = 42
         rng = np.random.default_rng(0)
@@ -184,6 +189,7 @@ class TestCancerMetrics:
 
 @pytest.mark.evaluation
 class TestDensityMetrics:
+    """Tests for density-stratified metric breakdowns."""
     def test_compute_auc_by_density_category_returns_all_density_keys(self):
         n = 40
         rng = np.random.default_rng(2)
@@ -274,6 +280,7 @@ class TestDensityMetrics:
 
 @pytest.mark.evaluation
 class TestRaceMetrics:
+    """Tests for race-stratified metric breakdowns."""
     def test_bootstrap_auc_by_race_normalizes_blank_to_unknown(self):
         n = 16
         event_times = np.array([1, 1, 5, 5] * 4)

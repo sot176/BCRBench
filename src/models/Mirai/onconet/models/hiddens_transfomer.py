@@ -1,4 +1,6 @@
 
+"""Transformer modules operating on MIRAI image and risk-factor hidden states."""
+
 import math
 import torch
 import torch.nn as nn
@@ -16,6 +18,7 @@ MAX_SIDES = 2
 
 @RegisterModel("transformer")
 class AllImageTransformer(nn.Module):
+    """Transformer encoder over all images of an exam for MIRAI."""
     def __init__(self, args):
 
         super(AllImageTransformer, self).__init__()
@@ -135,6 +138,7 @@ class AllImageTransformer(nn.Module):
 
 
 class Transformer(nn.Module):
+    """Generic transformer encoder stack."""
     def __init__(self, args):
 
         super(Transformer, self).__init__()
@@ -177,6 +181,7 @@ class Transformer(nn.Module):
 
 
 class TransformerLayer(nn.Module):
+    """Single transformer encoder layer (attention plus feedforward)."""
     def __init__(self, args):
         super(TransformerLayer, self).__init__()
 
@@ -196,6 +201,7 @@ class TransformerLayer(nn.Module):
         return x
 
 class MultiHead_Attention(nn.Module):
+    """Multi-head self-attention module used by the transformer layers."""
     def __init__(self, args):
         super(MultiHead_Attention, self).__init__()
         self.args = args

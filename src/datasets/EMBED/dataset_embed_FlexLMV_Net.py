@@ -1,3 +1,5 @@
+"""EMBED dataset for FlexLMV-Net: a variable-length prior history per view."""
+
 from __future__ import annotations
 
 import os
@@ -45,6 +47,7 @@ def _new_view_dict():
 
 @dataclass(frozen=True)
 class ImageRecord:
+    """Location of one EMBED image in the HDF5 split (filename plus patient, laterality, view and date)."""
     filename: str  # HDF5 key, without .png
     patient_id: str
     laterality: str
@@ -54,6 +57,7 @@ class ImageRecord:
 
 @dataclass(frozen=True)
 class LongitudinalSample:
+    """One EMBED current exam together with its variable-length list of prior exams."""
     patient_id: str
     laterality: str
     current_date: pd.Timestamp

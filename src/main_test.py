@@ -1,3 +1,5 @@
+"""Command-line entry point for evaluating a trained risk model."""
+
 import argparse
 import os
 import random

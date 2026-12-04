@@ -1,3 +1,5 @@
+"""Vendored/ported VMamba (Visual State Space) backbone and blocks used by VMRA-MaR."""
+
 import time
 import math
 import copy
@@ -308,6 +310,7 @@ class PatchMerging2D(nn.Module):
 
 
 class SS2D(nn.Module):
+    """2-D selective-scan (SS2D) block from VMamba."""
     def __init__(
         self,
         d_model,
@@ -610,6 +613,7 @@ class SS2D(nn.Module):
 
 
 class VSSBlock(nn.Module):
+    """Visual State Space block combining SS2D with an MLP branch."""
     def __init__(
         self,
         hidden_dim: int = 0,
@@ -696,6 +700,7 @@ class VSSLayer(nn.Module):
 
 
 class VSSM(nn.Module):
+    """VMamba backbone built from patch embedding, VSS stages and patch merging."""
     def __init__(self, patch_size=4, in_chans=3, num_classes=1000, depths=[2, 2, 9, 2], 
                  dims=[96, 192, 384, 768], d_state=16, drop_rate=0., attn_drop_rate=0., drop_path_rate=0.1,
                  norm_layer=nn.LayerNorm, patch_norm=True,

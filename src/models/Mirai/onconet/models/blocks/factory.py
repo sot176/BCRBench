@@ -1,3 +1,5 @@
+"""Registry and factory for building MIRAI onconet convolutional blocks."""
+
 BLOCK_REGISTRY = {}
 
 NO_BLOCK_ERR = 'Block {} not in BLOCK_REGISTRY! Available blocks are {}'

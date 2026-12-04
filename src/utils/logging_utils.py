@@ -1,3 +1,5 @@
+"""Logging and result-persistence helpers (checkpointing and metric files)."""
+
 import logging
 import torch
 import os 

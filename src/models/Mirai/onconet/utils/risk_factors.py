@@ -1,3 +1,5 @@
+"""Vectorisation and transformation of tabular risk factors for the MIRAI onconet models."""
+
 import json
 import copy
 import torch
@@ -25,6 +27,7 @@ NEGATIVE_99 = -99
 
 
 class RiskFactorVectorizer():
+    """Vectorises and transforms tabular risk factors into model tensors."""
     def __init__(self, args):
 
         self.risk_factor_metadata = parse_risk_factors(args)

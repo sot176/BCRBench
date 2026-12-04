@@ -1,3 +1,5 @@
+"""Helpers to load the pretrained MIRAI backbone for localized heads."""
+
 import torch
 import sys
 

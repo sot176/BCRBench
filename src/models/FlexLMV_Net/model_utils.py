@@ -1,4 +1,6 @@
 
+"""Building blocks for FlexLMV-Net (prior encoders, temporal fusion and attention pooling)."""
+
 from __future__ import annotations
 
 from typing import Optional

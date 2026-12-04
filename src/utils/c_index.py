@@ -1,3 +1,5 @@
+"""Concordance-index utilities with IPCW censoring correction."""
+
 from lifelines import KaplanMeierFitter
 from lifelines.utils.btree import _BTree
 import numpy as np

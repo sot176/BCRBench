@@ -1,3 +1,5 @@
+"""Global max pooling head for the MIRAI onconet models."""
+
 import torch
 import torch.nn as nn
 from .abstract_pool import AbstractPool
@@ -6,6 +8,7 @@ from .factory import RegisterPool
 @RegisterPool('GlobalMaxPool')
 class GlobalMaxPool(AbstractPool):
 
+    """Global max pooling head."""
     def replaces_fc(self):
         return False
 

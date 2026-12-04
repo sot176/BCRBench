@@ -1,4 +1,6 @@
 
+"""EMBED dataset for LMV-Net: one prior and current CC/MLO pair per sample."""
+
 from __future__ import annotations
 
 import os
@@ -76,6 +78,7 @@ def _new_view_dict():
 
 @dataclass(frozen=True)
 class ImageRecord:
+    """Location of one EMBED image in the HDF5 split (filename plus patient, laterality, view and date)."""
     filename: str
     patient_id: str
     laterality: str
@@ -85,6 +88,7 @@ class ImageRecord:
 
 @dataclass(frozen=True)
 class LongitudinalSample:
+    """One prior/current EMBED exam pair for a patient and laterality."""
     patient_id: str
     laterality: str
     current_date: pd.Timestamp

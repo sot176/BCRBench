@@ -1,3 +1,5 @@
+"""Shared helpers for the EMBED datasets (image loading, metadata lookup and survival targets)."""
+
 import numpy as np
 import pandas as pd
 import torch

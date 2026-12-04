@@ -1,3 +1,5 @@
+"""OA-BreaCR risk model with ordinal classification and prior/current alignment."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

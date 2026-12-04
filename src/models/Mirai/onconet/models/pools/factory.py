@@ -1,3 +1,5 @@
+"""Registry and factory for MIRAI onconet pooling heads."""
+
 POOL_REGISTRY = {}
 
 NO_POOL_ERR = 'Pool {} not in POOL_REGISTRY! Available pools are {}'

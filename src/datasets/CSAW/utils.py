@@ -1,5 +1,7 @@
 # datasets/utils.py
 
+"""Shared helpers for the CSAW datasets (image loading, metadata lookup and survival targets)."""
+
 from __future__ import annotations
 
 import numpy as np

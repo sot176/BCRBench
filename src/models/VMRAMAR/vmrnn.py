@@ -1,3 +1,5 @@
+"""Vendored/ported VMamba-based recurrent blocks used by VMRA-MaR."""
+
 import torch
 import torch.nn as nn
 from einops import rearrange

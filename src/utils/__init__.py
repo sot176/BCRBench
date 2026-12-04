@@ -1,3 +1,5 @@
+"""Shared utilities (metrics, losses, logging and targets)."""
+
 from .logging_utils import create_logger, save_model_results_to_file
 from .losses import get_risk_loss_BCE, MeanVarianceLoss, ProbOrdiLoss, loss_factory
 from .targets import build_categorical_target

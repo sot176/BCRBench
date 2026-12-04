@@ -1,3 +1,5 @@
+"""Building blocks for OA-BreaCR (attention pooling, POE latent, feedforward and baseline modules)."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

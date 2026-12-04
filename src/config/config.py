@@ -1,5 +1,7 @@
 # config/config.py
 
+"""Global configuration dictionary for the benchmark. Holds the filesystem paths (MIRAI backbone, per-dataset registration checkpoints) shared by training and evaluation; imported as cfg throughout the codebase."""
+
 from pathlib import Path
 
 cfg = {

@@ -1,3 +1,5 @@
+"""Evaluation loop that runs a trained risk model and collects predictions and metrics."""
+
 import torch
 import numpy as np
 import os

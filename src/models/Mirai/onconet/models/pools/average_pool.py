@@ -1,3 +1,5 @@
+"""Global average pooling head for the MIRAI onconet models."""
+
 import torch
 import torch.nn as nn
 from .abstract_pool import AbstractPool
@@ -7,6 +9,7 @@ from .factory import RegisterPool
 @RegisterPool('GlobalAvgPool')
 class GlobalAvgPool(AbstractPool):
 
+    """Global average pooling head."""
     def replaces_fc(self):
         return False
 

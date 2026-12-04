@@ -48,6 +48,7 @@ MAX_TIME = 10
 
 @dataclass(frozen=True)
 class ImageRecord:
+    """Location of one EMBED image in the HDF5 split (filename plus patient, laterality, view and date)."""
     filename: str
     patient_id: str
     laterality: str
@@ -57,6 +58,7 @@ class ImageRecord:
 
 @dataclass(frozen=True)
 class MIRAISample:
+    """One EMBED exam (all four views) used by the MIRAI model."""
     patient_id: str
     study_date: pd.Timestamp
     views: dict[str, ImageRecord]

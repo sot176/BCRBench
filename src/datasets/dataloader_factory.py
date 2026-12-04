@@ -1,3 +1,5 @@
+"""Factory helpers that build the per-model dataset and DataLoader for a given split."""
+
 import inspect
 from torch.utils.data import DataLoader
 

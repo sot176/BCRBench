@@ -1,3 +1,5 @@
+"""Model registry and loading utilities for the MIRAI onconet package."""
+
 import torch
 from torch import nn
 from .inflate import inflate_model
@@ -273,6 +275,7 @@ def get_output_size(model, shape, channels, cuda):
 
 
 class ModelNOP(nn.Module):
+    """No-op model placeholder used when no model is configured."""
     def __init__(self):
         '''
             Placeholder nn module. Returns input.
@@ -284,6 +287,7 @@ class ModelNOP(nn.Module):
         return x
 
 class ModelWrapper(nn.Module):
+    """Wraps a model to add registry names, risk-factor handling and device helpers."""
     def __init__(self, model, args):
         '''
             Given some model, add a linear layer and a softmax to fit it the task defined args.dataset

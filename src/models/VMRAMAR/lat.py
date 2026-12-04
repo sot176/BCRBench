@@ -1,3 +1,5 @@
+"""Longitudinal asymmetry tracker that reweights asymmetry detections that persist across exams."""
+
 import torch
 from torch import nn
 

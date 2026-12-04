@@ -1,3 +1,5 @@
+"""Helpers that register legacy onconet module aliases and zero out unused risk factors."""
+
 from __future__ import annotations
 
 import sys

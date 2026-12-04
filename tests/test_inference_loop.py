@@ -1,3 +1,5 @@
+"""Tests for the inference/evaluation loop using mocked models and data."""
+
 import pytest
 import torch
 from types import SimpleNamespace
@@ -27,6 +29,7 @@ def mock_model():
     import torch.nn as nn
 
     class MockModel(nn.Module):
+        """Trivial model returning random risk scores for the inference loop."""
         def forward(self, batch):
             return torch.randn(batch["images"].shape[0], 1)
 
@@ -40,6 +43,7 @@ def mock_model():
 @pytest.fixture
 def accelerator():
     class DummyAccelerator:
+        """Minimal stand-in for accelerate.Accelerator used in tests."""
         def __init__(self):
             self.is_main_process = True
 

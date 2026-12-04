@@ -1,3 +1,5 @@
+"""LMV-Net risk model combining current/prior CC and MLO views with cross-view attention."""
+
 import torch
 import torch.nn as nn
 

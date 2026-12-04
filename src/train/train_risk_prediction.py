@@ -1,3 +1,5 @@
+"""Training entry point for risk-prediction models (accelerate-based)."""
+
 import os
 import logging
 from typing import Any, Optional

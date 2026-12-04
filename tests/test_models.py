@@ -20,6 +20,7 @@ pytestmark = [
 
 
 class TestModelFactory:
+    """Tests for get_model and model construction."""
     def test_get_model_invalid_name(self):
         from src.models.model_factory import get_model
 
@@ -64,6 +65,7 @@ class TestModelFactory:
 
 
 class TestRegistrationModels:
+    """Tests for the registration-based models and their MammoRegNet requirement."""
     def test_imgfeatalign_requires_reg_model(self):
         from src.models.model_factory import get_model
 
@@ -120,6 +122,7 @@ class TestRegistrationModels:
 
 
 class TestBuildMammoRegNet:
+    """Tests for build_mammo_reg_net."""
     @patch("src.models.model_factory.MammoRegNet")
     @patch("src.models.model_factory.torch.load")
     def test_build_mammo_reg_net_success(self, mock_load, mock_reg_class, temp_dir):
@@ -149,6 +152,7 @@ class TestBuildMammoRegNet:
 
 
 class TestModelProperties:
+    """Tests for basic model properties (forward method, output shape and device)."""
     def test_model_has_forward_method(self, mock_model):
         assert hasattr(mock_model, "forward")
         assert callable(mock_model.forward)
@@ -169,6 +173,7 @@ class TestModelProperties:
 
 
 class TestModelKwargs:
+    """Tests for passing and filtering constructor kwargs in _build_model."""
     def test_build_model_with_args(self, mock_args):
         from src.models.model_factory import _build_model
 
@@ -181,6 +186,7 @@ class TestModelKwargs:
         from src.models.model_factory import _build_model
 
         class DummyModel:
+            """Dummy model used to check that unsupported kwargs are dropped."""
             def __init__(self, param1):
                 self.param1 = param1
 
@@ -190,6 +196,7 @@ class TestModelKwargs:
 
 
 class TestModelRegistry:
+    """Tests that all supported models are reachable through the registry."""
     @patch("models.Mirai.model.Mirai")
     @patch("models.ImgFeatAlign.model.ImgFeatAlign")
     @patch("models.LMVNet.model.LMVNet")
@@ -228,6 +235,7 @@ class TestModelRegistry:
 
 
 class TestModelWithSpecificConfigs:
+    """Tests that each model builds with its own config file."""
     def test_mirai_training_with_specific_config(self, mock_args_mirai, mock_config_mirai):
         assert mock_args_mirai.model == "Mirai"
         assert mock_config_mirai["num_images"] == 4

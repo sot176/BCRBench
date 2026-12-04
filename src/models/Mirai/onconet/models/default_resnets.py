@@ -1,5 +1,7 @@
 # Implements a variety of resnet models
 
+"""Predefined ResNet-18/34 wrappers for the MIRAI onconet backbone."""
+
 from collections import OrderedDict
 import torch.nn as nn
 import torch.utils.model_zoo as model_zoo
@@ -38,6 +40,7 @@ def load_pretrained_model(name):
 
 @RegisterModel("resnet18")
 class Default_Resnet18(nn.Module):
+    """ResNet-18 variant preconfigured for the MIRAI onconet backbone."""
     def __init__(self, args):
         super(Default_Resnet18, self).__init__()
         block_layout = [[('BasicBlock', 2)],
@@ -60,6 +63,7 @@ class Default_Resnet18(nn.Module):
 
 @RegisterModel("resnet34")
 class Default_Resnet34(nn.Module):
+    """ResNet-34 variant preconfigured for the MIRAI onconet backbone."""
     def __init__(self, args):
         super(Default_Resnet34, self).__init__()
         block_layout = [[('BasicBlock', 3)],

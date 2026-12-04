@@ -1,3 +1,5 @@
+"""MIRAI risk model wrapper exposing the onconet backbone through the benchmark interface."""
+
 import torch
 import torch.nn as nn
 

@@ -1,3 +1,5 @@
+"""Spatial asymmetry detector used by VMRA-MaR."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

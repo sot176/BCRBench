@@ -1,4 +1,6 @@
 
+"""CSAW-CC dataset for VMRA-MaR: paired prior/current four-view exams."""
+
 from __future__ import annotations
 
 import os
@@ -31,6 +33,7 @@ MAX_TIME = 10
 
 @dataclass(frozen=True)
 class CSAWImageRecord:
+    """Location of one CSAW image in the HDF5 split (filename plus patient, laterality, view and date)."""
     filename: str
     patient_id: str
     exam_year: int
@@ -40,6 +43,7 @@ class CSAWImageRecord:
 
 @dataclass(frozen=True)
 class CSAWPairSample:
+    """One prior/current CSAW exam pair used by VMRA-MaR."""
     patient_id: str
     current_year: int
     prior_year: int
@@ -48,6 +52,7 @@ class CSAWPairSample:
 
 
 class BreastCancerRiskDatasetCSAWVMRA(Dataset):
+    """CSAW-CC dataset for VMRA-MaR: paired prior/current four-view exams."""
     def __init__(
         self,
         csv_file: str | Path,

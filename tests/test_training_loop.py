@@ -50,6 +50,7 @@ def training_loss_fn():
 
 @pytest.mark.training
 class TestTrainingLoop:
+    """Tests for the basic training and validation steps."""
     def test_train_step_basic(self, mock_model, sample_batch):
         optimizer = torch.optim.Adam(mock_model.parameters(), lr=0.001)
         loss_fn = nn.BCEWithLogitsLoss()
@@ -98,6 +99,7 @@ class TestTrainingLoop:
 
 @pytest.mark.training
 class TestLossCalculation:
+    """Tests for the loss functions used during training."""
     def test_bce_loss(self, sample_batch):
         predictions = torch.sigmoid(torch.randn(4, 1))
         labels = sample_batch["labels"].float().unsqueeze(1)
@@ -131,6 +133,7 @@ class TestLossCalculation:
 
 @pytest.mark.training
 class TestBatchProcessing:
+    """Tests for moving batches to device and gradient accumulation."""
     def test_batch_to_device(self, sample_batch, device):
         batch_on_device = {
             k: v.to(device) if isinstance(v, torch.Tensor) else v
@@ -166,6 +169,7 @@ class TestBatchProcessing:
 def mock_training_model():
     """Model matching train_one_epoch/evaluate API."""
     class TinyTrainingModel(torch.nn.Module):
+        """Minimal training model matching the train_one_epoch/evaluate API."""
         def __init__(self):
             super().__init__()
             self.net = torch.nn.Sequential(
@@ -183,6 +187,7 @@ def mock_training_model():
 
 @pytest.mark.training
 class TestTrainUtils:
+    """Tests for the training utility functions."""
     def test_train_one_epoch(self, train_utils_module, mock_model, mock_dataloader, accelerator, training_loss_fn, monkeypatch):
         monkeypatch.setattr(train_utils_module, "get_censoring_dist", lambda times, events: None)
         monkeypatch.setattr(train_utils_module, "concordance_index_ipcw", lambda times, preds, events, censor: 0.75)
@@ -251,6 +256,7 @@ class TestTrainUtils:
 
 @pytest.mark.checkpointing
 class TestCheckpointing:
+    """Tests for saving and loading training checkpoints."""
     def test_save_checkpoint(self, train_utils_module, mock_model, accelerator, temp_dir):
         optimizer = torch.optim.Adam(mock_model.parameters())
         warmup_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=lambda step: 1.0)
@@ -308,6 +314,7 @@ class TestCheckpointing:
 @pytest.mark.training
 @pytest.mark.slow
 class TestTrainingIntegration:
+    """End-to-end tests of a full training epoch."""
     def test_full_training_epoch(self, train_utils_module, mock_dataloader, mock_model, accelerator, training_loss_fn, monkeypatch):
         monkeypatch.setattr(train_utils_module, "get_censoring_dist", lambda times, events: None)
         monkeypatch.setattr(train_utils_module, "concordance_index_ipcw", lambda times, preds, events, censor: 0.75)

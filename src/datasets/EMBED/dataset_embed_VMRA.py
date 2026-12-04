@@ -46,6 +46,7 @@ MAX_VIEWS, MAX_SIDES, MAX_TIME = 2, 2, 10
 
 @dataclass(frozen=True)
 class ImageRecord:
+    """Location of one EMBED image in the HDF5 split (filename plus patient, laterality, view and date)."""
     filename: str
     patient_id: str
     laterality: str
@@ -55,6 +56,7 @@ class ImageRecord:
 
 @dataclass(frozen=True)
 class LongitudinalSample:
+    """One prior/current EMBED four-view exam pair."""
     patient_id: str
     current_date: pd.Timestamp
     prior_date: pd.Timestamp

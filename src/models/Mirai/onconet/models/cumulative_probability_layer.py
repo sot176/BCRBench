@@ -1,3 +1,5 @@
+"""Cumulative-probability output layer used by the MIRAI onconet models."""
+
 import torch
 import torch.nn as nn
 import pdb
@@ -5,6 +7,7 @@ import pdb
 
 
 class Cumulative_Probability_Layer(nn.Module):
+    """Output layer producing per-year hazards and cumulative risk probabilities."""
     def __init__(self, num_features, args, max_followup):
         super(Cumulative_Probability_Layer, self).__init__()
         self.args = args

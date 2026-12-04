@@ -1,3 +1,5 @@
+"""Risk-factor pooling head for the MIRAI onconet models."""
+
 import torch
 import numpy as np
 import torch.nn as nn
@@ -11,6 +13,7 @@ MLP_HIDDEN_DIM = 100
 
 @RegisterPool('RiskFactorPool')
 class RiskFactorPool(AbstractPool):
+    """Risk-factor pooling head that also predicts risk-factor losses."""
     def __init__(self, args, num_chan):
         super(RiskFactorPool, self).__init__(args, num_chan)
         self.args = args

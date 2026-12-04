@@ -358,6 +358,7 @@ def mock_dataloader():
     dataset = TensorDataset(images, labels)
 
     class WrappedDataset(torch.utils.data.Dataset):
+        """Wraps a TensorDataset into the dict batch format expected by the training loop."""
         def __len__(self):
             return len(dataset)
 
@@ -377,6 +378,7 @@ def mock_dataloader():
 @pytest.fixture
 def mock_model():
     class TinyModel(nn.Module):
+        """Minimal nn.Module returning a single risk logit for tests."""
         def __init__(self):
             super().__init__()
 
@@ -448,6 +450,7 @@ def test_loader():
     dataset = TensorDataset(images, labels)
 
     class WrappedDataset(torch.utils.data.Dataset):
+        """Wraps a TensorDataset into the dict batch format expected by the evaluation loop."""
         def __len__(self):
             return len(dataset)
 

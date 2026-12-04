@@ -1,3 +1,5 @@
+"""Encoder and temporal feature processor used by LMV-Net."""
+
 from typing import Dict, Tuple
 
 import torch

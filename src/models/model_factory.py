@@ -1,3 +1,5 @@
+"""Registry and factory for constructing every supported risk model by name."""
+
 import inspect
 import torch
 from typing import Optional

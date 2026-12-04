@@ -1,3 +1,5 @@
+"""Basic residual block used by the MIRAI onconet ResNet backbones."""
+
 import torch.nn as nn
 from .factory import RegisterBlock
 

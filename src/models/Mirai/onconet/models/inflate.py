@@ -1,3 +1,5 @@
+"""Utilities to inflate 2-D convolutional weights for the MIRAI onconet models."""
+
 import torch
 import torch.nn as nn
 from collections import OrderedDict

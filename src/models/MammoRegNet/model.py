@@ -1,3 +1,5 @@
+"""MammoRegNet: a Swin-transformer image-registration network that aligns a prior mammogram to the current one."""
+
 import math
 import numpy as np
 import einops

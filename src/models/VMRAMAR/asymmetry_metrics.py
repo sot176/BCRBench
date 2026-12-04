@@ -1,3 +1,5 @@
+"""Asymmetry metrics computed between the left and right breast feature maps."""
+
 import torch
 import torch.nn.functional as F
 from typing import Optional, Tuple, Dict, Any

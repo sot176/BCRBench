@@ -1,3 +1,5 @@
+"""Group-normalisation layer for the MIRAI onconet models."""
+
 import torch
 import torch.nn as nn
 import pdb
@@ -11,6 +13,7 @@ import pdb
     Assumes features (channels) are at dim1 of tensor, and batch dim is dim0
 '''
 class GroupNorm(nn.Module):
+    """Group-normalisation layer wrapper."""
     def __init__(self, num_features, num_groups=32, eps=1e-5):
         super(GroupNorm, self).__init__()
         self.num_features = num_features

@@ -1,5 +1,7 @@
 # Deep Residual Learning for Image Recognition: https://arxiv.org/abs/1512.03385
 # Implementation based on PyTorch ResNet implementation: https://github.com/pytorch/vision/blob/master/torchvision/models/resnet.py
+"""Base ResNet implementation for the MIRAI onconet backbone."""
+
 import math
 import torch
 import torch.nn as nn

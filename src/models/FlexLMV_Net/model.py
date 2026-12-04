@@ -1,4 +1,6 @@
 
+"""FlexLMV-Net risk model with variable-length prior history and registration-based alignment."""
+
 from __future__ import annotations
 
 import torch

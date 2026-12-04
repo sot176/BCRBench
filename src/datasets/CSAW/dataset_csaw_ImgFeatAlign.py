@@ -26,6 +26,7 @@ from .utils import (
 
 @dataclass(frozen=True)
 class CSAWImageRecord:
+    """Location of one CSAW image in the HDF5 split (filename plus patient, laterality, view and date)."""
     filename: str
     patient_id: str
     exam_year: int

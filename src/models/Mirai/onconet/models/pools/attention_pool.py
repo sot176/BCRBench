@@ -1,3 +1,5 @@
+"""Attention-based pooling heads for the MIRAI onconet models."""
+
 import torch
 import torch.nn as nn
 from torch.nn.functional import softmax
@@ -9,6 +11,7 @@ import pdb
 
 @RegisterPool('Simple_AttentionPool')
 class Simple_AttentionPool(AbstractPool):
+    """Simple additive attention pooling over spatial features."""
     def __init__(self, args, num_chan):
         super(Simple_AttentionPool, self).__init__(args, num_chan)
 
@@ -31,6 +34,7 @@ class Simple_AttentionPool(AbstractPool):
 
 @RegisterPool('AttentionPool2d')
 class AttentionPool2d(AbstractPool):
+    """2-D attention pooling head."""
     def __init__(self, args, num_chan):
         super(AttentionPool2d, self).__init__(args, num_chan)
 

@@ -1,3 +1,5 @@
+"""Custom ResNet definition used by the MIRAI onconet backbone."""
+
 from torch import nn
 
 from .factory import RegisterModel, load_pretrained_weights, get_layers
@@ -64,6 +66,7 @@ def parse_block_layout(raw_block_layout):
 
 @RegisterModel("custom_resnet")
 class CustomResnet(nn.Module):
+    """Configurable ResNet classifier used by the MIRAI onconet backbone."""
     def __init__(self, args):
         super(CustomResnet, self).__init__()
         nested_block_layout = parse_block_layout(args.block_layout)

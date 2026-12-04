@@ -1,3 +1,5 @@
+"""Deep risk-factor pooling head for the MIRAI onconet models."""
+
 import torch
 import torch.nn as nn
 from .abstract_pool import AbstractPool
@@ -7,6 +9,7 @@ from utils.risk_factors import RiskFactorVectorizer
 
 @RegisterPool('DeepRiskFactorPool')
 class RiskFactorPool(AbstractPool):
+    """Deep risk-factor pooling head."""
     def __init__(self, args, num_chan):
         super(RiskFactorPool, self).__init__(args, num_chan)
         self.args = args

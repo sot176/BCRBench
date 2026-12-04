@@ -1,3 +1,5 @@
+"""Loss functions and the per-model loss factory."""
+
 import torch.nn.functional as F
 import torch
 import torch.nn as nn

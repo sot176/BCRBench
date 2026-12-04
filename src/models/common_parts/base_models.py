@@ -1,3 +1,5 @@
+"""Abstract base class and shared interface for all risk-prediction models."""
+
 from abc import ABC, abstractmethod
 import torch.nn as nn
 

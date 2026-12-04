@@ -1,3 +1,5 @@
+"""Encoder and utility helpers for the VMRA-MaR model."""
+
 from __future__ import annotations
 
 import torch

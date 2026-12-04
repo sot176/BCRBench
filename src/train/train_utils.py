@@ -1,3 +1,5 @@
+"""Training and validation utilities: epoch loops, optimiser groups, warmup and checkpointing."""
+
 import logging
 from typing import Tuple, Dict, List, Optional, Any
 

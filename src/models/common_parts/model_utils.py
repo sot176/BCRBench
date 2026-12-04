@@ -1,3 +1,5 @@
+"""Reusable building blocks shared across the risk models (spatial transformers, positional encoding, attention and cumulative-risk layers)."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

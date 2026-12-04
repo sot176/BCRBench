@@ -1,3 +1,5 @@
+"""Tests for saving and loading model checkpoints."""
+
 import torch
 import torch.nn as nn
 from unittest.mock import MagicMock, patch
